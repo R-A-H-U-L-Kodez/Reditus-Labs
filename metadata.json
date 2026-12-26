@@ -1,0 +1,6 @@
+{
+  "name": "Reditus Labs",
+  "description": "Operating system for software development and AI automation companies by Reditus Labs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

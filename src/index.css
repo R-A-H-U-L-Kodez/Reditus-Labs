@@ -1,0 +1,188 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --allocation-track: rgba(23, 27, 30, 0.06);
+    --allocation-popover-bg: rgba(255, 255, 255, 0.96);
+    --allocation-popover-fg: #111e22;
+    --allocation-popover-border: rgba(23, 27, 30, 0.09);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #ebf2f2;
+    color: #152226;
+    transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1), color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark body {
+    background-color: #0d1619;
+    color: #edf3f4;
+  }
+
+  .dark {
+    --allocation-track: rgba(255, 255, 255, 0.08);
+    --allocation-popover-bg: rgba(20, 32, 37, 0.96);
+    --allocation-popover-fg: #edf3f4;
+    --allocation-popover-border: rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* Glassmorphic surface tokens layered over SilkBackground */
+
+.glass-surface {
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 12px 32px -16px rgba(24, 52, 58, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .glass-surface {
+  background: rgba(20, 32, 37, 0.68);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 16px 36px -18px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.glass-subcard {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 20px -12px rgba(20, 48, 54, 0.1);
+}
+
+.dark .glass-subcard {
+  background: rgba(28, 43, 49, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.4);
+}
+
+.glass-pill-nav {
+  background: rgba(255, 255, 255, 0.66);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 8px 24px -14px rgba(20, 48, 54, 0.14);
+}
+
+.dark .glass-pill-nav {
+  background: rgba(22, 35, 40, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.45);
+}
+
+.insight-gradient {
+  background:
+    radial-gradient(circle at 86% 14%, rgba(162, 232, 232, 0.44) 0%, rgba(162, 232, 232, 0) 50%),
+    linear-gradient(135deg, #166068 0%, #24848c 52%, #59b4b8 100%);
+  box-shadow:
+    0 18px 34px -18px rgba(24, 114, 122, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom slim cross-browser scrollbars */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(45, 79, 86, 0.2) transparent;
+}
+
+.dark html,
+html.dark {
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+html::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+html::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-thumb {
+  background: rgba(45, 79, 86, 0.2);
+  border-radius: 9999px;
+}
+
+html.dark::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.reditus-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(45, 79, 86, 0.16) transparent;
+  overscroll-behavior: contain;
+}
+
+.dark .reditus-scroll {
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.reditus-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.reditus-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0;
+}
+
+.reditus-scroll::-webkit-scrollbar-thumb {
+  background: rgba(45, 79, 86, 0.16);
+  border-radius: 9999px;
+  transition: background-color 150ms ease;
+}
+
+.reditus-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(15, 118, 110, 0.42);
+}
+
+.dark .reditus-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.dark .reditus-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(69, 209, 194, 0.42);
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-invoice,
+  #printable-invoice * {
+    visibility: visible;
+  }
+  #printable-invoice {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    padding: 32px;
+    background: #ffffff !important;
+    color: #111e22 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
