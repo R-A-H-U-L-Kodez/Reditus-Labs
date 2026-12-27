@@ -1,17 +1,14 @@
 export type NavTab =
   | 'Dashboard'
-  | 'Accounting'
+  | 'Forecast'
   | 'Invoices'
-  | 'Payments'
   | 'Sales'
   | 'Clients'
-  | 'Proposals'
-  | 'Projects'
   | 'Expenses'
   | 'Infra'
   | 'Partners'
-  | 'Reports'
   | 'Documents'
+  | 'Projects'
   | 'Settings'
   | 'Analytics';
 
@@ -321,9 +318,8 @@ export const EXPENSE_BREAKDOWN: BreakdownSlice[] = [
 ];
 
 export const PROFIT_ALLOCATION = [
-  { id: 'distributable', label: 'Distributable', pct: 54, color: '#0F766E' },
-  { id: 'reserve', label: 'Reserve', pct: 24, color: '#2A9D8F' },
-  { id: 'costs', label: 'Costs', pct: 22, color: '#8AD3CF' },
+  { id: 'distributable', label: 'Founders (4 × 25%)', pct: 60, color: '#0F766E' },
+  { id: 'company', label: 'Company Retained', pct: 40, color: '#2A9D8F' },
 ];
 
 export const OUTSTANDING_INVOICES: InvoiceItem[] = [
@@ -399,25 +395,33 @@ export const PARTNERS_DATA: PartnerShare[] = [
   {
     id: 'p-1',
     name: 'Rahul Balaskandan',
-    role: 'Managing Partner',
-    equityPct: 50,
+    role: 'CEO',
+    equityPct: 25,
     initials: 'RB',
     status: 'Scheduled',
   },
   {
     id: 'p-2',
-    name: 'Ananya Rao',
-    role: 'Operations Partner',
-    equityPct: 30,
-    initials: 'AR',
+    name: 'Ronnie A Jeffrey',
+    role: 'CTO',
+    equityPct: 25,
+    initials: 'RJ',
     status: 'Scheduled',
   },
   {
     id: 'p-3',
-    name: 'Vikram Menon',
-    role: 'Growth Partner',
-    equityPct: 20,
-    initials: 'VM',
+    name: 'John Jusvin',
+    role: 'COO',
+    equityPct: 25,
+    initials: 'JJ',
+    status: 'Cleared',
+  },
+  {
+    id: 'p-4',
+    name: 'Ashwath',
+    role: 'Creative Director',
+    equityPct: 25,
+    initials: 'AS',
     status: 'Cleared',
   },
 ];
@@ -426,25 +430,25 @@ export const INSIGHTS_DATA: InsightItem[] = [
   {
     id: 'ins-1',
     message: 'AI automation retainers grew 11.4% this month, lifting delivery margin to 46.8%.',
-    actionLabel: 'View Analytics',
+    actionLabel: 'View Performance',
     targetTab: 'Analytics',
   },
   {
     id: 'ins-2',
     message: 'Collecting INV-2041 (₹2,45,000) overdue from Northstar clears 38% of receivables.',
-    actionLabel: 'Open Invoices',
+    actionLabel: 'Open Billing',
     targetTab: 'Invoices',
   },
   {
     id: 'ins-3',
-    message: '78% of client LLM & cloud API spend is recovered via automated pass-through billing.',
-    actionLabel: 'Review AI Stack',
+    message: '78% of client GPU, hosting & AI API spend is recovered via automated pass-through billing.',
+    actionLabel: 'Review Infrastructure',
     targetTab: 'Infra',
   },
   {
     id: 'ins-4',
     message: 'Negotiation stage holds ₹8,90,000 in 5 build & agent deals closing before quarter end.',
-    actionLabel: 'Open Sales',
+    actionLabel: 'Open Pipeline',
     targetTab: 'Sales',
   },
 ];

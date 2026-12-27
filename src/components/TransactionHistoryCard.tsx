@@ -28,22 +28,22 @@ export const MerchantBadge: React.FC<{ tx: TransactionItem; size?: 'sm' | 'md' }
   const renderGlyph = () => {
     switch (tx.logoType) {
       case 'client':
-        return <Briefcase className="w-4 h-4 text-[#1d6e75]" />;
+        return <Briefcase className="w-4 h-4 text-[#1d6e75] dark:text-[#45D1C2]" />;
       case 'transfer':
         return <CreditCard className="w-5 h-5 text-white" strokeWidth={1.8} />;
       case 'cloud':
-        return <Cloud className="w-4 h-4 text-[#506a73]" />;
+        return <Cloud className="w-4 h-4 text-[#506a73] dark:text-[#9fc4cc]" />;
       case 'payroll':
-        return <Users className="w-4 h-4 text-[#B45309]" />;
+        return <Users className="w-4 h-4 text-[#B45309] dark:text-[#F6B95E]" />;
       case 'tax':
-        return <Landmark className="w-4 h-4 text-[#B45309]" />;
+        return <Landmark className="w-4 h-4 text-[#B45309] dark:text-[#F6B95E]" />;
       case 'software':
-        return <Layers className="w-4 h-4 text-[#2c5d63]" />;
+        return <Layers className="w-4 h-4 text-[#2c5d63] dark:text-[#7ccfd5]" />;
       case 'office':
-        return <Building2 className="w-4 h-4 text-[#4a6268]" />;
+        return <Building2 className="w-4 h-4 text-[#4a6268] dark:text-[#a8bcc0]" />;
       case 'vendor':
       default:
-        return <Store className="w-4 h-4 text-[#4a6268]" />;
+        return <Store className="w-4 h-4 text-[#4a6268] dark:text-[#a8bcc0]" />;
     }
   };
 
@@ -63,8 +63,8 @@ export const MerchantBadge: React.FC<{ tx: TransactionItem; size?: 'sm' | 'md' }
         aria-hidden="true"
         className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full flex items-center justify-center border border-white dark:border-[#1a292e] ${
           isIncoming
-            ? 'bg-[#E6F4F2] text-[#0F766E]'
-            : 'bg-[#FEF3DF] text-[#B45309]'
+            ? 'bg-[#E6F4F2] text-[#0F766E] dark:bg-[#0F3130] dark:text-[#45D1C2]'
+            : 'bg-[#FEF3DF] text-[#B45309] dark:bg-[#2E200C] dark:text-[#F6B95E]'
         }`}
       >
         {isIncoming ? (
@@ -111,7 +111,13 @@ export const TransactionHistoryCard: React.FC<TransactionHistoryCardProps> = ({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return transactions.filter((tx) => {
-      if (q && !tx.merchant.toLowerCase().includes(q) && !tx.category.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !tx.merchant.toLowerCase().includes(q) &&
+        !tx.category.toLowerCase().includes(q) &&
+        !tx.note.toLowerCase().includes(q) &&
+        !tx.status.toLowerCase().includes(q)
+      ) {
         return false;
       }
       if (filter === 'Success') return tx.status === 'Success';
@@ -124,9 +130,12 @@ export const TransactionHistoryCard: React.FC<TransactionHistoryCardProps> = ({
 
   const todayList = filtered.filter((t) => t.dateGroup === 'Today');
   const yesterdayList = filtered.filter((t) => t.dateGroup === 'Yesterday');
+  const earlierList = filtered.filter(
+    (t) => t.dateGroup !== 'Today' && t.dateGroup !== 'Yesterday'
+  );
 
   return (
-    <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col h-full">
+    <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col h-full">
       <div className="flex items-center justify-between gap-2 mb-3.5">
         <button
           type="button"
@@ -255,6 +264,22 @@ export const TransactionHistoryCard: React.FC<TransactionHistoryCardProps> = ({
                 </div>
                 <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                   {yesterdayList.map((tx) => (
+                    <TransactionRow key={tx.id} tx={tx} onClick={() => onSelectTransaction(tx)} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {earlierList.length > 0 && (
+              <div className="mt-2">
+                <div className="flex items-center justify-between px-2 py-1.5 bg-black/[0.03] dark:bg-white/[0.04] rounded-lg text-[11.5px] font-medium text-[#5f747a] dark:text-[#9ab0b5] mb-1">
+                  <span>Earlier this week</span>
+                  <span className="tabular-nums">
+                    {earlierList.length} transaction{earlierList.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                  {earlierList.map((tx) => (
                     <TransactionRow key={tx.id} tx={tx} onClick={() => onSelectTransaction(tx)} />
                   ))}
                 </div>

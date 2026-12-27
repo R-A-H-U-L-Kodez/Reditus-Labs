@@ -1,0 +1,933 @@
+Ordyne UI Theme & Design System — Portable Replication Guide
+How to use this file in a new app:
+Drop this file into the root or docs/ folder of any React + Tailwind CSS v4 project (or attach it to an AI coding assistant) with the instruction:
+"Apply the entire UI theme, tokens, frosted-glass surfaces, animated silk backdrop, dark mode, typography, navigation pattern, and component recipes from DESIGN-SYSTEM.md to this application."
+1. Visual Identity & Aesthetic Philosophy
+Style: Luminous frosted glassmorphism over an atmospheric, flowing silk ribbon backdrop — calm, editorial, and high-trust rather than flat white SaaS or neon cyber dark mode.
+Signature Color Pairing: Cool seafoam-teal (#0F766E / #BEE3E0) paired with warm apricot-coral (#E8663A / #F28C56 / #F8CFAF) over pearlescent mist (#EFEFED).
+Depth Strategy: Translucent white cards (rgba(255,255,255,0.44–0.56)) with strong backdrop-filter: blur(20–22px) saturate(135–140%), crisp translucent white edges, soft inner top specular highlights, and very restrained tinted shadows (rgba(24,58,68,0.06)).
+Shape Language: Soft, organic rounding — rounded-full for buttons, nav pills, avatars, and toggles; rounded-[22px] for modals, drawers, and major containers; rounded-[14px]–[20px] for cards; rounded-[10px]–[12px] for inputs, segmented controls, and alerts.
+Contrast Discipline: Charcoal ink (#171B1E) on light frosted glass; cool alabaster (#EEF3F5) on nocturnal obsidian glass (#080D10). Never leave hard-coded dark text or harsh white boxes leaking in dark mode.
+2. The 4 Workspace Theme Modes
+Support a UiThemeMode setting that controls the backdrop and switches dark mode on/off:
+Ts
+export type UiThemeMode =
+  | 'ordyne-silk'
+  | 'neutral-surface'
+  | 'crisp-pearl'
+  | 'ordyne-dark';
+Theme ID	Display Name	Visual Character	Swatch Gradient
+ordyne-silk (default)	Ordyne Silk	Flowing seafoam-teal, pearlescent mist & warm apricot-coral gradient field with blurred ambient blooms and layered SVG silk ribbons.	from-[#D6EBE7] via-[#EEF3F2] to-[#F3DDD2]
+neutral-surface	Neutral #EEF3F2	Flat, calm architectural matte canvas (#EEF3F2) for dense analytical work.	#EEF3F2
+crisp-pearl	Crisp Pearl	High-contrast daylight gradient (#F6F9F8 → #EFF4F3 → #F8F6F2).	from-[#F7FAFA] to-[#EDF3F2]
+ordyne-dark	Ordyne Obsidian	Deep obsidian-midnight gradient (#061216 → #1E1512) with deep ocean-teal and warm burnt-apricot glowing silk ribbons. Activates html.dark.	from-[#081014] via-[#112027] to-[#231915]
+Dark Mode Toggle Behavior:
+Toggle document.documentElement.classList.toggle('dark', theme === 'ordyne-dark').
+Store the user's most recent light theme in a ref/state so toggling dark mode off returns them to their preferred light theme (ordyne-silk, neutral-surface, or crisp-pearl).
+Persist the selected theme value in user settings / localStorage.
+3. Color Tokens
+Light Mode (Default)
+Role	Hex / Value	Usage
+Primary Ink	#171B1E / #18181B	Page titles, headings, primary labels, dark buttons
+Secondary Ink	#3F3F46 / #52525B	Descriptions, body copy, form labels, secondary actions
+Muted Ink	#647178 / #71717A	Hints, metadata, axis labels, table captions
+Placeholder Ink	#8E98A0	Input placeholders
+Primary Action (Coral)	#E8663A (hover #D5582E)	Primary CTA buttons
+Brand Accent (Teal)	#0F766E (hover #0D655E)	Active states, focus rings, toggles, avatars, teal buttons, selected tabs
+Teal Tint Surface	#E6F4F2 / #EAF4F3	Positive/completed badges, subtle teal hover states
+Warm Silk Accent	#F28C56 / #F7B786	Backdrop silk highlights, animated chatbox beam
+Danger / Blocker	#C83E2B (text #B83B28)	Critical blockers, errors, required asterisks, danger buttons
+Danger Tint Surface	#FEF2F0 / #FFF5F2 (border #F3CBC1)	Error banners, blocker badges
+Warning / Risk	#B45309	Potential risks, pending/caution indicators
+Warning Tint Surface	#FEF7EB / #F8EDD6	Risk/warning pills and callouts
+Hairline Border	rgba(23, 27, 30, 0.075)	Inner dividers, table rows
+Frosted White Edge	rgba(255, 255, 255, 0.72–0.95)	Card borders, input borders, pill borders
+Fallback Body BG	#F4F6F5	Base page background before backdrop mounts
+Dark Mode (html.dark — Ordyne Obsidian)
+Role	Hex / Value	Usage
+Base Background	#080D10	html / body base
+Glass Panel	rgba(17, 25, 31, 0.78)	.glass-panel primary cards, modals, drawers
+Glass Panel Soft	rgba(15, 22, 27, 0.68)	.glass-panel-soft secondary containers
+Secondary Surface	#162128 (hover #1D2B34)	Inner cards, subtle fills, inputs
+Glass Pill	rgba(25, 36, 43, 0.88)	Pills, secondary buttons, icon buttons
+Primary Text	#EEF3F5	Headings and primary values
+Secondary Text	#B4C3CB	Body copy, labels
+Muted Text	#93A6B0	Metadata, hints, captions
+Luminous Teal Accent	#45D1C2 / #5EEAD4	High-contrast teal text and active icon highlights
+Luminous Danger Text	#F88373 (tint rgba(200,62,43,0.22))	Errors, blockers
+Luminous Warning Text	#F6B95E (tint rgba(180,83,9,0.22))	Risks, cautions
+Dark Primary Button	#0F766E	Remaps charcoal #171B1E buttons so they stand out
+Borders & Dividers	rgba(255, 255, 255, 0.08–0.11)	Subtle translucent white hairlines
+Scrollbar Thumb	#2C3B44 (hover #3D515D)	Dark thin rounded scrollbars
+4. Typography & index.html Setup
+Add Google Fonts and default body classes to your index.html:
+Html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Your App — Tagline</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F4F6F5] text-[#18181B] antialiased selection:bg-[#0F766E]/15 selection:text-[#18181B]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+Font Scale & Roles:
+Body & UI Controls: 'Poppins', 'Outfit', sans-serif (12px–13.5px typical UI sizes)
+Headings & Display (.font-display): 'Outfit', 'Poppins', sans-serif
+Page title (h1): text-[28px] sm:text-[32px] font-medium tracking-[-0.025em] leading-[1.12]
+Modal / drawer title (h2): text-[17.5px] font-medium tracking-[-0.015em] leading-snug
+Codes, IDs & Metrics (.font-mono-num / .tabular-nums): 'JetBrains Mono', ui-monospace, monospace with font-variant-numeric: tabular-nums so numbers align vertically in tables and KPI tiles.
+5. Complete Global Stylesheet (src/index.css)
+Copy this directly into src/index.css (requires Tailwind CSS v4):
+CSS
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    font-family: 'Poppins', 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #171B1E;
+    color-scheme: light;
+    --ordyne-surface: rgba(255, 255, 255, 0.88);
+    --ordyne-surface-subtle: rgba(248, 251, 250, 0.72);
+    --ordyne-border-hairline: rgba(23, 27, 30, 0.075);
+    --ordyne-scroll-shadow: rgba(18, 36, 42, 0.12);
+  }
+
+  html {
+    overflow-x: clip;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: #171B1E;
+    font-family: 'Poppins', 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: 'Outfit', 'Poppins', sans-serif;
+  }
+}
+
+/* Sleek rounded capsule scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+* ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+* ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #CDD5DA;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #B5C0C7;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: #9AA8B1;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html,
+  body,
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #CDD5DA rgba(255, 255, 255, 0.28);
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.font-display {
+  font-family: 'Outfit', 'Poppins', sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Core frosted glass surface tokens */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 8px 30px -8px rgba(24, 58, 68, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.glass-panel-soft {
+  background: rgba(255, 255, 255, 0.44);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.66);
+  box-shadow: 0 8px 28px -8px rgba(24, 58, 68, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.glass-inner {
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(23, 27, 30, 0.055);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 10px -2px rgba(24, 50, 60, 0.05);
+}
+
+/* Optional Signature Effect 1: Animated rotating teal-to-coral conic beam border */
+@property --chatbox-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: true;
+}
+
+@keyframes chatboxBeamRotate {
+  from {
+    --chatbox-beam-angle: 0deg;
+  }
+  to {
+    --chatbox-beam-angle: 360deg;
+  }
+}
+
+.chatbox-beam-shell {
+  --chatbox-beam-angle: 0deg;
+  animation: chatboxBeamRotate 6.5s linear infinite;
+}
+
+.chatbox-beam-glow {
+  background: conic-gradient(
+    from var(--chatbox-beam-angle) at 50% 50%,
+    transparent 0deg,
+    transparent 180deg,
+    rgba(15, 118, 110, 0.32) 216deg,
+    rgba(47, 161, 155, 0.56) 258deg,
+    rgba(247, 183, 134, 0.62) 298deg,
+    rgba(242, 140, 86, 0.66) 332deg,
+    transparent 356deg
+  );
+  filter: blur(15px);
+  opacity: 0.52;
+  transition: opacity 0.25s ease;
+}
+
+.chatbox-beam-shell:focus-within .chatbox-beam-glow {
+  opacity: 0.74;
+}
+
+.chatbox-beam-border {
+  padding: 1.75px;
+  background: conic-gradient(
+    from var(--chatbox-beam-angle) at 50% 50%,
+    transparent 0deg,
+    transparent 172deg,
+    rgba(15, 118, 110, 0.34) 204deg,
+    #0F766E 234deg,
+    #2FA19B 268deg,
+    #F7B786 302deg,
+    #F28C56 332deg,
+    rgba(242, 140, 86, 0.28) 350deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+/* Optional Signature Effect 2: Pearlescent rotating silk button */
+@keyframes ordyneNewChatFlow {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.ordyne-newchat-btn {
+  position: relative;
+  overflow: hidden;
+  background: #F4F8F7;
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 0 10px 2px rgba(255, 255, 255, 0.88),
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    0 4px 14px -5px rgba(20, 56, 62, 0.16);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease;
+}
+
+.ordyne-newchat-btn:hover {
+  box-shadow:
+    inset 0 0 11px 3px rgba(255, 255, 255, 0.92),
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    0 7px 20px -5px rgba(15, 118, 110, 0.24),
+    0 4px 14px -5px rgba(242, 140, 86, 0.22);
+}
+
+.ordyne-newchat-btn:active {
+  transform: scale(0.98);
+}
+
+.ordyne-newchat-gradient {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 280px;
+  height: 280px;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    #8FD4D0 0deg,
+    #CBEBE8 72deg,
+    #F4F7F6 132deg,
+    #FCE1CC 192deg,
+    #F4AE82 252deg,
+    #F9ECE3 312deg,
+    #8FD4D0 360deg
+  );
+  filter: blur(18px);
+  animation: ordyneNewChatFlow 8s linear infinite;
+  will-change: transform;
+}
+
+.ordyne-newchat-rim {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0.26) 100%
+  );
+  box-shadow:
+    inset 0 0 9px 3px rgba(255, 255, 255, 0.94),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Status & micro-motion animations */
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.86); }
+}
+
+@keyframes liveDotBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.25; transform: scale(0.82); }
+}
+
+@keyframes insightFadeSlide {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes thinkingDotOpacity {
+  0%, 80%, 100% { opacity: 0.22; }
+  40% { opacity: 0.92; }
+}
+
+@keyframes ordyneLogoSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.live-dot-pulse { animation: pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+.live-dot-blink { animation: liveDotBlink 1.35s ease-in-out infinite; }
+.insight-fade-in { animation: insightFadeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.thinking-dot-1 { animation: thinkingDotOpacity 1.4s ease-in-out infinite; }
+.thinking-dot-2 { animation: thinkingDotOpacity 1.4s ease-in-out 0.2s infinite; }
+.thinking-dot-3 { animation: thinkingDotOpacity 1.4s ease-in-out 0.4s infinite; }
+.ordyne-logo-spin { animation: ordyneLogoSpin 2s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot-pulse,
+  .live-dot-blink,
+  .insight-fade-in,
+  .thinking-dot-1,
+  .thinking-dot-2,
+  .thinking-dot-3,
+  .ordyne-logo-spin,
+  .ordyne-newchat-gradient {
+    animation: none;
+  }
+
+  .chatbox-beam-shell {
+    --chatbox-beam-angle: 45deg;
+    animation: none;
+  }
+}
+
+/* React Flow / Node graph theme sync (optional if using @xyflow/react) */
+.react-flow.light {
+  color-scheme: light !important;
+  --xy-background-color: #F6F9F9;
+  --xy-background-color-default: #F6F9F9;
+  --xy-node-background-color-default: #FFFFFF;
+  --xy-edge-label-background-color-default: #F6F9F9;
+  --xy-controls-button-background-color-default: #FFFFFF;
+  --xy-controls-button-color-default: #171B1E;
+}
+
+.react-flow.dark {
+  color-scheme: dark !important;
+  --xy-background-color: #0F161A;
+  --xy-background-color-default: #0F161A;
+  --xy-node-background-color-default: #162026;
+  --xy-edge-label-background-color-default: #141E24;
+  --xy-controls-button-background-color-default: #162026;
+  --xy-controls-button-color-default: #EEF3F5;
+}
+
+.react-flow.light .react-flow__background { background-color: #F6F9F9 !important; }
+.react-flow.dark .react-flow__background { background-color: #0F161A !important; }
+.react-flow .react-flow__edges { z-index: 2; }
+.react-flow .react-flow__edgelabel-renderer { z-index: 6 !important; }
+.react-flow .react-flow__nodes { z-index: 10; }
+
+/* ==========================================================================
+   Ordyne Obsidian Dark Theme (activated by adding class="dark" on <html>)
+   ========================================================================== */
+html.dark {
+  color-scheme: dark;
+  color: #EEF3F5;
+  background-color: #080D10;
+  --ordyne-surface: rgba(20, 29, 36, 0.92);
+  --ordyne-surface-subtle: rgba(15, 22, 27, 0.78);
+  --ordyne-border-hairline: rgba(255, 255, 255, 0.09);
+  --ordyne-scroll-shadow: rgba(0, 0, 0, 0.45);
+}
+
+html.dark body {
+  color: #EEF3F5;
+  background-color: #080D10;
+  letter-spacing: 0.005em;
+}
+
+html.dark ::-webkit-scrollbar-track { background: rgba(12, 19, 24, 0.72); }
+html.dark ::-webkit-scrollbar-thumb { background-color: #2C3B44; }
+html.dark ::-webkit-scrollbar-thumb:hover { background-color: #3D515D; }
+
+html.dark .glass-panel {
+  background: rgba(17, 25, 31, 0.78);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html.dark .glass-panel-soft {
+  background: rgba(15, 22, 27, 0.68);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html.dark .glass-inner {
+  background: rgba(22, 32, 39, 0.54);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+html.dark .glass-pill {
+  background: rgba(25, 36, 43, 0.88);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.35);
+}
+
+/* Dark theme automatic utility remapping for cohesive contrast */
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .bg-white\/75,
+html.dark .bg-white\/70,
+html.dark .bg-white\/65,
+html.dark .bg-white\/60,
+html.dark .bg-white\/55,
+html.dark .bg-white\/50,
+html.dark .bg-white\/45,
+html.dark .bg-white\/40 {
+  background-color: rgba(20, 29, 36, 0.9);
+}
+
+html.dark .bg-\[\#F6F9F9\],
+html.dark .bg-\[\#F4F7F6\],
+html.dark .bg-\[\#EEF3F2\],
+html.dark .bg-\[\#EDF4F3\],
+html.dark .bg-\[\#F8FAFA\],
+html.dark .bg-\[\#F8FBFA\],
+html.dark .bg-\[\#FAFDFC\],
+html.dark .bg-\[\#F3F7F6\],
+html.dark .bg-\[\#F3F6F6\],
+html.dark .bg-\[\#F0F3F2\] {
+  background-color: #162128;
+}
+
+html.dark .hover\:bg-white:hover,
+html.dark .hover\:bg-\[\#F3F7F6\]:hover,
+html.dark .hover\:bg-\[\#EDF4F3\]:hover {
+  background-color: #1D2B34;
+}
+
+/* Tinted status backgrounds in dark mode */
+html.dark .bg-\[\#E6F4F2\],
+html.dark .bg-\[\#EAF4F3\],
+html.dark .bg-\[\#F0F7F5\] {
+  background-color: rgba(15, 118, 110, 0.24);
+}
+
+html.dark .bg-\[\#FEF2F0\],
+html.dark .bg-\[\#FDF1EE\],
+html.dark .bg-\[\#FFF5F2\] {
+  background-color: rgba(200, 62, 43, 0.22);
+}
+
+html.dark .bg-\[\#FEF7EB\],
+html.dark .bg-\[\#F8EDD6\] {
+  background-color: rgba(180, 83, 9, 0.22);
+}
+
+/* Primary charcoal buttons become teal on dark glass */
+html.dark .bg-\[\#171B1E\],
+html.dark .bg-\[\#18181B\] {
+  background-color: #0F766E;
+}
+
+/* Typography contrast remapping */
+html.dark .text-\[\#171B1E\],
+html.dark .text-\[\#18181B\],
+html.dark .text-\[\#27272A\] {
+  color: #EEF3F5;
+}
+
+html.dark .text-\[\#3F3F46\],
+html.dark .text-\[\#52525B\],
+html.dark .text-\[\#4B5A60\],
+html.dark .text-\[\#526066\] {
+  color: #B4C3CB;
+}
+
+html.dark .text-\[\#647178\],
+html.dark .text-\[\#71717A\],
+html.dark .text-\[\#7A878E\] {
+  color: #93A6B0;
+}
+
+html.dark .hover\:text-\[\#171B1E\]:hover,
+html.dark .hover\:text-\[\#18181B\]:hover {
+  color: #FFFFFF;
+}
+
+/* Luminous accent text */
+html.dark .text-\[\#0F766E\] { color: #45D1C2; }
+html.dark .text-\[\#C83E2B\],
+html.dark .text-\[\#B83B28\] { color: #F88373; }
+html.dark .text-\[\#B45309\] { color: #F6B95E; }
+
+/* Hairline borders */
+html.dark .border-white,
+html.dark .border-white\/95,
+html.dark .border-white\/90,
+html.dark .border-white\/85,
+html.dark .border-white\/80,
+html.dark .border-white\/75,
+html.dark .border-\[\#DFE7E6\],
+html.dark .border-\[\#DFE8E7\],
+html.dark .border-\[\#DCE6E5\],
+html.dark .border-\[\#E4E9E7\],
+html.dark .border-\[\#E2E8F0\],
+html.dark .border-\[\#EFF3F2\] {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+html.dark .ordyne-newchat-btn {
+  background: #16222A;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .ordyne-newchat-gradient { opacity: 0.28; }
+html.dark .ordyne-newchat-rim {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+6. Silk Backdrop Component (src/components/layout/SilkBackground.tsx)
+Render <SilkBackground theme={theme} /> once at the root, behind a relative z-10 content wrapper:
+Tsx
+import React from 'react';
+
+export type UiThemeMode =
+  | 'ordyne-silk'
+  | 'neutral-surface'
+  | 'crisp-pearl'
+  | 'ordyne-dark';
+
+interface SilkBackgroundProps {
+  theme?: UiThemeMode;
+}
+
+export const SilkBackground: React.FC<SilkBackgroundProps> = ({
+  theme = 'ordyne-silk',
+}) => {
+  if (theme === 'neutral-surface') {
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 select-none"
+        style={{ backgroundColor: '#EEF3F2' }}
+      />
+    );
+  }
+
+  if (theme === 'crisp-pearl') {
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 select-none"
+        style={{
+          background:
+            'linear-gradient(145deg, #F6F9F8 0%, #EFF4F3 52%, #F8F6F2 100%)',
+        }}
+      />
+    );
+  }
+
+  if (theme === 'ordyne-dark') {
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden select-none"
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(112deg, #061216 0%, #0A181E 28%, #0E151B 52%, #191418 78%, #1E1512 100%)',
+          }}
+        />
+        <div
+          className="absolute -left-[8%] top-[28%] h-[58%] w-[52%] rounded-full blur-[78px]"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(20,136,144,0.52) 0%, rgba(16,102,112,0.28) 48%, transparent 76%)',
+          }}
+        />
+        <div
+          className="absolute right-[-6%] top-[18%] h-[60%] w-[54%] rounded-full blur-[82px]"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(224,116,64,0.38) 0%, rgba(186,88,46,0.20) 48%, transparent 78%)',
+          }}
+        />
+        <div
+          className="absolute bottom-[-10%] left-[12%] h-[42%] w-[48%] rounded-full blur-[72px]"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(36,132,138,0.32) 0%, transparent 72%)',
+          }}
+        />
+        <div
+          className="absolute bottom-[-8%] right-[4%] h-[42%] w-[50%] rounded-full blur-[72px]"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(212,118,74,0.24) 0%, transparent 74%)',
+          }}
+        />
+        <svg
+          viewBox="0 0 1440 960"
+          preserveAspectRatio="xMidYMid slice"
+          className="absolute inset-0 h-full w-full"
+        >
+          <defs>
+            <linearGradient id="darkSilkTealMain" x1="0%" y1="65%" x2="72%" y2="20%">
+              <stop offset="0%" stopColor="#0E6B76" stopOpacity="0.82" />
+              <stop offset="35%" stopColor="#1D939C" stopOpacity="0.58" />
+              <stop offset="68%" stopColor="#3B7E86" stopOpacity="0.30" />
+              <stop offset="100%" stopColor="#0D1920" stopOpacity="0.04" />
+            </linearGradient>
+            <linearGradient id="darkSilkTealCrest" x1="0%" y1="45%" x2="65%" y2="60%">
+              <stop offset="0%" stopColor="#1B8B96" stopOpacity="0.68" />
+              <stop offset="48%" stopColor="#46B8BC" stopOpacity="0.42" />
+              <stop offset="100%" stopColor="#0D1920" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="darkSilkPeachMain" x1="100%" y1="15%" x2="36%" y2="75%">
+              <stop offset="0%" stopColor="#D97040" stopOpacity="0.64" />
+              <stop offset="42%" stopColor="#B85932" stopOpacity="0.50" />
+              <stop offset="76%" stopColor="#8C4B33" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="#141216" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="darkSilkVeil" x1="12%" y1="18%" x2="88%" y2="80%">
+              <stop offset="0%" stopColor="#7FD6DA" stopOpacity="0.16" />
+              <stop offset="45%" stopColor="#CBEAE8" stopOpacity="0.20" />
+              <stop offset="75%" stopColor="#F5C4A0" stopOpacity="0.15" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="darkSilkSpecular" x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stopColor="#7CE3E0" stopOpacity="0" />
+              <stop offset="32%" stopColor="#B4F0EC" stopOpacity="0.46" />
+              <stop offset="68%" stopColor="#FFD2B0" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </linearGradient>
+            <filter id="darkSilkBlurLg" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="24" />
+            </filter>
+            <filter id="darkSilkBlurMd" x="-15%" y="-15%" width="130%" height="130%">
+              <feGaussianBlur stdDeviation="12" />
+            </filter>
+            <filter id="darkSilkBlurSm" x="-10%" y="-10%" width="120%" height="120%">
+              <feGaussianBlur stdDeviation="4.5" />
+            </filter>
+          </defs>
+          <path d="M -120 710 C 80 560, 220 430, 410 475 C 610 525, 760 640, 1080 510 L 1040 770 C 710 810, 450 725, 190 795 L -120 880 Z" fill="url(#darkSilkTealMain)" filter="url(#darkSilkBlurLg)" />
+          <path d="M -80 410 C 120 350, 290 365, 455 460 C 610 550, 745 585, 920 480 C 750 610, 560 645, 360 565 C 190 498, 40 530, -90 615 Z" fill="url(#darkSilkTealCrest)" filter="url(#darkSilkBlurMd)" />
+          <path d="M 1540 165 C 1270 190, 1065 255, 910 380 C 770 492, 650 585, 420 655 C 675 645, 865 580, 1055 480 C 1215 395, 1375 375, 1550 420 Z" fill="url(#darkSilkPeachMain)" filter="url(#darkSilkBlurLg)" />
+          <path d="M 1520 310 C 1280 320, 1090 415, 915 535 C 780 628, 610 695, 450 715 C 690 745, 945 715, 1170 625 C 1320 565, 1435 550, 1545 580 Z" fill="url(#darkSilkPeachMain)" opacity="0.68" filter="url(#darkSilkBlurMd)" />
+          <path d="M -60 215 C 195 160, 395 275, 585 375 C 770 472, 955 320, 1185 205 C 1300 148, 1410 140, 1510 155 C 1315 245, 1110 365, 915 475 C 725 582, 545 520, 355 415 C 195 326, 65 310, -70 355 Z" fill="url(#darkSilkVeil)" filter="url(#darkSilkBlurMd)" />
+          <path d="M -40 315 C 190 275, 365 360, 565 452 C 755 540, 940 375, 1165 245 C 1275 182, 1385 168, 1480 175" fill="none" stroke="url(#darkSilkSpecular)" strokeWidth="10" strokeLinecap="round" filter="url(#darkSilkBlurSm)" opacity="0.72" />
+          <path d="M 140 535 C 340 445, 520 515, 725 462 C 915 412, 1105 280, 1365 255" fill="none" stroke="url(#darkSilkSpecular)" strokeWidth="6" strokeLinecap="round" filter="url(#darkSilkBlurSm)" opacity="0.62" />
+          <path d="M 520 625 C 745 580, 920 485, 1140 412 C 1275 368, 1395 362, 1500 385" fill="none" stroke="url(#darkSilkSpecular)" strokeWidth="7" strokeLinecap="round" filter="url(#darkSilkBlurSm)" opacity="0.54" />
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 overflow-hidden select-none"
+    >
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(112deg, #BEE3E0 0%, #D9EEEC 24%, #EFEFED 50%, #FBE6D5 76%, #F8CFAF 100%)',
+        }}
+      />
+      <div
+        className="absolute -left-[8%] top-[28%] h-[58%] w-[52%] rounded-full blur-[70px]"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(34,132,144,0.88) 0%, rgba(74,166,174,0.52) 48%, transparent 76%)',
+        }}
+      />
+      <div
+        className="absolute right-[-6%] top-[18%] h-[60%] w-[54%] rounded-full blur-[72px]"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(242,140,86,0.82) 0%, rgba(247,183,134,0.52) 48%, transparent 78%)',
+        }}
+      />
+      <div
+        className="absolute bottom-[-10%] left-[12%] h-[42%] w-[48%] rounded-full blur-[64px]"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(206,232,231,0.82) 0%, transparent 72%)',
+        }}
+      />
+      <div
+        className="absolute bottom-[-8%] right-[4%] h-[42%] w-[50%] rounded-full blur-[64px]"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(252,226,204,0.88) 0%, transparent 74%)',
+        }}
+      />
+      <svg
+        viewBox="0 0 1440 960"
+        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-0 h-full w-full"
+      >
+        <defs>
+          <linearGradient id="silkTealMain" x1="0%" y1="65%" x2="72%" y2="20%">
+            <stop offset="0%" stopColor="#1E7D8C" stopOpacity="0.88" />
+            <stop offset="35%" stopColor="#58B0B7" stopOpacity="0.72" />
+            <stop offset="68%" stopColor="#D9ECEB" stopOpacity="0.58" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.05" />
+          </linearGradient>
+          <linearGradient id="silkTealCrest" x1="0%" y1="45%" x2="65%" y2="60%">
+            <stop offset="0%" stopColor="#35939F" stopOpacity="0.76" />
+            <stop offset="48%" stopColor="#9ED5D6" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="silkPeachMain" x1="100%" y1="15%" x2="36%" y2="75%">
+            <stop offset="0%" stopColor="#F49964" stopOpacity="0.84" />
+            <stop offset="42%" stopColor="#EE8854" stopOpacity="0.76" />
+            <stop offset="76%" stopColor="#F9C9A2" stopOpacity="0.52" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="silkWhiteVeil" x1="12%" y1="18%" x2="88%" y2="80%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.58" />
+            <stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.72" />
+            <stop offset="75%" stopColor="#FFF8F2" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="silkSpecular" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+            <stop offset="32%" stopColor="#FFFFFF" stopOpacity="0.82" />
+            <stop offset="68%" stopColor="#FFF7F0" stopOpacity="0.72" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <filter id="silkBlurLg" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="24" />
+          </filter>
+          <filter id="silkBlurMd" x="-15%" y="-15%" width="130%" height="130%">
+            <feGaussianBlur stdDeviation="12" />
+          </filter>
+          <filter id="silkBlurSm" x="-10%" y="-10%" width="120%" height="120%">
+            <feGaussianBlur stdDeviation="4.5" />
+          </filter>
+        </defs>
+        <path d="M -120 710 C 80 560, 220 430, 410 475 C 610 525, 760 640, 1080 510 L 1040 770 C 710 810, 450 725, 190 795 L -120 880 Z" fill="url(#silkTealMain)" filter="url(#silkBlurLg)" />
+        <path d="M -80 410 C 120 350, 290 365, 455 460 C 610 550, 745 585, 920 480 C 750 610, 560 645, 360 565 C 190 498, 40 530, -90 615 Z" fill="url(#silkTealCrest)" filter="url(#silkBlurMd)" />
+        <path d="M 1540 165 C 1270 190, 1065 255, 910 380 C 770 492, 650 585, 420 655 C 675 645, 865 580, 1055 480 C 1215 395, 1375 375, 1550 420 Z" fill="url(#silkPeachMain)" filter="url(#silkBlurLg)" />
+        <path d="M 1520 310 C 1280 320, 1090 415, 915 535 C 780 628, 610 695, 450 715 C 690 745, 945 715, 1170 625 C 1320 565, 1435 550, 1545 580 Z" fill="url(#silkPeachMain)" opacity="0.72" filter="url(#silkBlurMd)" />
+        <path d="M -60 215 C 195 160, 395 275, 585 375 C 770 472, 955 320, 1185 205 C 1300 148, 1410 140, 1510 155 C 1315 245, 1110 365, 915 475 C 725 582, 545 520, 355 415 C 195 326, 65 310, -70 355 Z" fill="url(#silkWhiteVeil)" filter="url(#silkBlurMd)" />
+        <path d="M -40 315 C 190 275, 365 360, 565 452 C 755 540, 940 375, 1165 245 C 1275 182, 1385 168, 1480 175" fill="none" stroke="url(#silkSpecular)" strokeWidth="10" strokeLinecap="round" filter="url(#silkBlurSm)" opacity="0.82" />
+        <path d="M 140 535 C 340 445, 520 515, 725 462 C 915 412, 1105 280, 1365 255" fill="none" stroke="url(#silkSpecular)" strokeWidth="6" strokeLinecap="round" filter="url(#silkBlurSm)" opacity="0.72" />
+        <path d="M 520 625 C 745 580, 920 485, 1140 412 C 1275 368, 1395 362, 1500 385" fill="none" stroke="url(#silkSpecular)" strokeWidth="7" strokeLinecap="round" filter="url(#silkBlurSm)" opacity="0.64" />
+      </svg>
+    </div>
+  );
+};
+7. App Shell & Layout Architecture
+Tsx
+<div className="relative w-full overflow-x-clip min-h-screen">
+  <SilkBackground theme={theme} />
+
+  <div className="relative z-10 flex w-full flex-col min-h-screen justify-between gap-5 px-4 py-4 sm:px-7 sm:py-5 lg:px-9 lg:py-6">
+    {/* 1. TopNav */}
+    {/* 2. PageHeader + Main View Content */}
+    {/* 3. Optional Footer */}
+  </div>
+</div>
+For full-height chat/workspace views (like an AI assistant screen), switch the outer shell to h-[100dvh] overflow-hidden and the inner container to h-full overflow-hidden gap-3 px-3 py-3 sm:px-5 sm:py-3.5 lg:px-7 lg:py-4.
+8. Top Navigation Pattern (3-Zone Morphing Rail)
+No traditional left sidebar — uses a full-width floating 3-zone header:
+Left (order-1): Brand logo/wordmark (h-6 sm:h-[30px]). Automatically apply dark:invert dark:brightness-95 if using a dark monochrome mark.
+Center (order-3 w-full lg:order-2 lg:w-auto): Horizontally scrollable row of circular icon buttons (h-10 sm:h-9 rounded-full). The active (or hovered) item smoothly morphs into an expanded labeled pill using grid-cols-[1fr] opacity-100 ml-2 vs grid-cols-[0fr] opacity-0 ml-0 over duration-500 ease-[cubic-bezier(0.22,1,0.36,1)].
+Light expanded pill: bg-white/95 text-[#171B1E] shadow-[0_3px_12px_rgba(20,40,50,0.08)] border border-white/90
+Light idle circle: bg-white/48 text-[#333C43] border border-white/60 hover:bg-white/68
+Dark expanded pill: bg-[#1B272F] text-[#F1F6F7] shadow-[0_4px_14px_rgba(0,0,0,0.35)] border border-white/16
+Dark idle circle: bg-[#10181E]/75 text-[#9AAAB2] border border-white/10 hover:bg-[#18232B] hover:text-[#EEF3F5]
+Right (order-2 lg:order-3): Circular glass-pill utility icons (h-10 w-10 sm:h-9 sm:w-9 rounded-full) for Search (⌘K), Notifications, Dark/Light Moon-Sun toggle, and a solid Ordyne Teal (#0F766E) initials avatar (ring-2 ring-white/85 dark:ring-white/20).
+9. Reusable Component Recipes
+Page Header
+Tsx
+<div className="mt-1 flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between">
+  <div className="min-w-0">
+    <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.025em] text-[#171B1E] leading-[1.12]">
+      Page Title
+    </h1>
+    <p className="mt-1.5 text-[13.5px] text-[#52525B]">Short concise subtitle.</p>
+  </div>
+  <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+    {/* Buttons */}
+  </div>
+</div>
+Buttons (All rounded-full Pills)
+Base: inline-flex items-center justify-center rounded-full font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 focus:outline-none focus-visible:ring-2
+Sizes:
+xs: h-7 px-3 text-[11.5px] gap-1
+sm: h-8 px-3 text-[12px] gap-1.5
+md: h-9 px-4 text-[12.5px] gap-1.5
+Variants:
+primary (Coral CTA): bg-[#E8663A] hover:bg-[#D5582E] text-white shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] focus-visible:ring-[#E8663A]
+secondary (Glass Pill): glass-pill text-[#3F3F46] hover:bg-white hover:text-[#171B1E] focus-visible:ring-[#0F766E]
+teal: bg-[#0F766E] hover:bg-[#0D655E] text-white shadow-[0_6px_16px_-4px_rgba(15,118,110,0.4)] focus-visible:ring-[#0F766E]
+dark: bg-[#171B1E] hover:bg-[#27272A] text-white focus-visible:ring-[#171B1E] (auto-switches to #0F766E in dark mode)
+danger: border border-[#C83E2B]/25 bg-[#FEF2F0]/90 hover:bg-[#FEF2F0] text-[#C83E2B] focus-visible:ring-[#C83E2B]
+ghost: text-[#52525B] hover:bg-white/75 hover:text-[#18181B] focus-visible:ring-[#0F766E]
+Cards & Panels
+Primary workspace / section card: glass-panel rounded-[20px] p-4 sm:p-5 (or rounded-[22px])
+Subtle secondary card: glass-panel-soft rounded-[18px] p-4
+Nested item inside a panel: glass-inner rounded-[12px] p-3 (or rounded-[14px])
+Form Inputs & Labels
+Label: block text-[11.5px] font-medium text-[#52525B] (required mark: <span className="text-[#C83E2B]"> *</span>)
+Hint: text-[11px] text-[#71717A]
+Input: h-9 w-full rounded-[10px] border border-white/95 bg-white/85 px-3 text-[12.5px] text-[#171B1E] placeholder:text-[#8E98A0] focus:border-[#0F766E] focus:bg-white focus:outline-none disabled:opacity-55
+Textarea: Same styling, py-2 resize-none instead of h-9
+Error Banner: rounded-[12px] border border-[#F3CBC1] bg-[#FFF5F2]/92 px-3.5 py-2.5 text-[12px] text-[#B83B28]
+Segmented Control
+Teal variant (default):
+Container: inline-flex items-center rounded-[10px] border border-white/90 bg-white/80 p-0.5
+Active tab: bg-[#0F766E] text-white font-medium rounded-[8px] px-2.5 py-1.5 text-[12px]
+Idle tab: text-[#52525B] hover:text-[#18181B]
+Surface variant:
+Container: flex items-center gap-0.5 rounded-[11px] border border-white/90 bg-white/65 p-1
+Active tab: bg-white text-[#0F766E] shadow-sm font-medium
+Toggle Switch
+Track: h-5.5 w-10 rounded-full transition-colors (bg-[#0F766E] checked, bg-[#CBD5D3] unchecked)
+Thumb: h-4 w-4 rounded-full bg-white shadow-sm transition-transform (translate-x-5 checked, translate-x-1 unchecked)
+Modals & Drawers
+Modal overlay: fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/20 p-4 backdrop-blur-[4px]
+Modal panel: glass-panel flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[22px] p-5 shadow-2xl
+Drawer overlay: fixed inset-0 z-50 flex justify-end bg-[#18181B]/18 backdrop-blur-[4px] p-3 sm:p-4
+Drawer panel: glass-panel flex h-full w-full max-w-[540px] flex-col rounded-[22px] shadow-2xl overflow-hidden
+Header/footer dividers: border-b border-white/75 / border-t border-white/75
+Close button: glass-pill flex h-8 w-8 items-center justify-center rounded-full text-[#52525B] hover:bg-white hover:text-[#171B1E]
+Always support closing via Escape key and clicking the backdrop overlay.
+10. Quick Checklist for Restyling a New App
+Add Google Fonts (Poppins, Outfit, JetBrains Mono) to index.html.
+Replace src/index.css with the stylesheet in Section 5 (ensure Tailwind CSS v4 is installed with @import "tailwindcss"; and @custom-variant dark (&:where(.dark, .dark *));).
+Create SilkBackground.tsx from Section 6 and mount it fixed behind the main app container (z-10).
+Wire document.documentElement.classList.toggle('dark', theme === 'ordyne-dark') in the root component and persist the user's selected UiThemeMode.
+Replace heavy opaque cards with .glass-panel / .glass-panel-soft / .glass-inner and rounded-[18px–22px].
+Use rounded-full pill buttons with #E8663A (primary coral CTA), #0F766E (active teal), and .glass-pill (secondary).
+Use Outfit for headings (h1–h4), Poppins for body/UI, and JetBrains Mono with tabular-nums for numbers and codes.
+Wrap icons with lucide-react using clean stroke-[1.8] strokes.
+Verify both Ordyne Silk (light) and Ordyne Obsidian (html.dark) modes to ensure zero dark-on-dark text or glaring white card leaks.
+Respect prefers-reduced-motion for all continuous gradient/beam/pulse animations.

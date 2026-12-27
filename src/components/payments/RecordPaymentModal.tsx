@@ -8,10 +8,26 @@ import {
   ReconciliationStatus,
   generatePaymentReference,
 } from '../../data/paymentsData';
+import { BillingInvoice, computeInvoiceTotals } from '../../data/billingData';
 import { formatCurrency } from '../../data/financeData';
+import { ThemedSelect } from '../ThemedSelect';
+
+const RECON_DOT: Record<ReconciliationStatus, string> = {
+  Reconciled: '#0F766E',
+  Pending: '#D97706',
+  Unreconciled: '#B45309',
+};
+
+interface LinkableOption {
+  number: string;
+  client: string;
+  total: number;
+  paidSoFar: number;
+}
 
 interface RecordPaymentModalProps {
   defaultDirection?: PaymentDirection;
+  invoices?: BillingInvoice[];
   onSave: (record: PaymentRecord) => void;
   onClose: () => void;
 }
@@ -21,23 +37,39 @@ const RECON_OPTIONS: ReconciliationStatus[] = ['Pending', 'Reconciled', 'Unrecon
 
 export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   defaultDirection = 'Incoming',
+  invoices,
   onSave,
   onClose,
 }) => {
   const today = new Date().toISOString().slice(0, 10);
 
+  const linkableOptions: LinkableOption[] =
+    invoices && invoices.length > 0
+      ? invoices
+          .filter((inv) => inv.status !== 'Draft' && inv.status !== 'Paid')
+          .map((inv) => ({
+            number: inv.number,
+            client: inv.client,
+            total: computeInvoiceTotals(inv).total,
+            paidSoFar: inv.paidAmount,
+          }))
+          .filter((opt) => opt.total > opt.paidSoFar)
+      : LINKABLE_INVOICES;
+
+  const firstOpt = linkableOptions[0];
+
   const [direction, setDirection] = useState<PaymentDirection>(defaultDirection);
   const [selectedInvoice, setSelectedInvoice] = useState<string>(
-    defaultDirection === 'Incoming' ? LINKABLE_INVOICES[0].number : ''
+    defaultDirection === 'Incoming' && firstOpt ? firstOpt.number : ''
   );
   const [counterparty, setCounterparty] = useState<string>(
-    defaultDirection === 'Incoming' ? LINKABLE_INVOICES[0].client : ''
+    defaultDirection === 'Incoming' && firstOpt ? firstOpt.client : ''
   );
   const [method, setMethod] = useState<PaymentMethod>('Bank Transfer');
   const [reference, setReference] = useState<string>(generatePaymentReference('Bank Transfer'));
   const [amount, setAmount] = useState<string>(
-    defaultDirection === 'Incoming'
-      ? String(LINKABLE_INVOICES[0].total - LINKABLE_INVOICES[0].paidSoFar)
+    defaultDirection === 'Incoming' && firstOpt
+      ? String(Math.max(0, firstOpt.total - firstOpt.paidSoFar))
       : ''
   );
   const [date, setDate] = useState<string>(today);
@@ -46,7 +78,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
   const linked =
     direction === 'Incoming'
-      ? LINKABLE_INVOICES.find((inv) => inv.number === selectedInvoice)
+      ? linkableOptions.find((inv) => inv.number === selectedInvoice)
       : undefined;
   const remaining = linked ? Math.max(0, linked.total - linked.paidSoFar) : 0;
   const numericAmount = Number(amount) || 0;
@@ -58,17 +90,16 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       setSelectedInvoice('');
       setCounterparty('');
       setAmount('');
-    } else {
-      const first = LINKABLE_INVOICES[0];
-      setSelectedInvoice(first.number);
-      setCounterparty(first.client);
-      setAmount(String(first.total - first.paidSoFar));
+    } else if (firstOpt) {
+      setSelectedInvoice(firstOpt.number);
+      setCounterparty(firstOpt.client);
+      setAmount(String(Math.max(0, firstOpt.total - firstOpt.paidSoFar)));
     }
   };
 
   const handleInvoiceChange = (invNum: string) => {
     setSelectedInvoice(invNum);
-    const inv = LINKABLE_INVOICES.find((i) => i.number === invNum);
+    const inv = linkableOptions.find((i) => i.number === invNum);
     if (inv) {
       setCounterparty(inv.client);
       setAmount(String(Math.max(0, inv.total - inv.paidSoFar)));
@@ -162,18 +193,19 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
               Link to invoice (optional)
             </label>
-            <select
+            <ThemedSelect
               value={selectedInvoice}
-              onChange={(e) => handleInvoiceChange(e.target.value)}
-              className="w-full h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
-            >
-              <option value="">No linked invoice (unapplied receipt)</option>
-              {LINKABLE_INVOICES.map((inv) => (
-                <option key={inv.number} value={inv.number}>
-                  {inv.number} · {inv.client} (Balance {formatCurrency(inv.total - inv.paidSoFar, 0)})
-                </option>
-              ))}
-            </select>
+              onChange={handleInvoiceChange}
+              ariaLabel="Link to invoice"
+              options={[
+                { value: '', label: 'No linked invoice', sublabel: 'Unapplied receipt' },
+                ...linkableOptions.map((inv) => ({
+                  value: inv.number,
+                  label: `${inv.number} · ${inv.client}`,
+                  sublabel: `Balance due ${formatCurrency(inv.total - inv.paidSoFar, 0)}`,
+                })),
+              ]}
+            />
           </div>
         )}
 
@@ -217,17 +249,12 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
               Payment Method
             </label>
-            <select
+            <ThemedSelect<PaymentMethod>
               value={method}
-              onChange={(e) => handleMethodChange(e.target.value as PaymentMethod)}
-              className="w-full h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
-            >
-              {METHODS.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              onChange={handleMethodChange}
+              ariaLabel="Payment method"
+              options={METHODS.map((m) => ({ value: m, label: m }))}
+            />
           </div>
           <div>
             <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
@@ -259,17 +286,16 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
               Bank Reconciliation
             </label>
-            <select
+            <ThemedSelect<ReconciliationStatus>
               value={reconciliation}
-              onChange={(e) => setReconciliation(e.target.value as ReconciliationStatus)}
-              className="w-full h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
-            >
-              {RECON_OPTIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+              onChange={setReconciliation}
+              ariaLabel="Bank reconciliation status"
+              options={RECON_OPTIONS.map((r) => ({
+                value: r,
+                label: r,
+                dotColor: RECON_DOT[r],
+              }))}
+            />
           </div>
         </div>
 
@@ -296,7 +322,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
           </button>
           <button
             type="submit"
-            className="h-10 px-5 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold cursor-pointer"
+            className="h-10 px-5 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer"
           >
             Save Payment
           </button>

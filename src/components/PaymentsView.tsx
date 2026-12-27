@@ -31,8 +31,17 @@ import {
   TOTAL_BILLED_FOR_COLLECTION,
   generatePaymentReference,
 } from '../data/paymentsData';
+import { BillingInvoice, computeInvoiceTotals } from '../data/billingData';
 import { formatCurrency } from '../data/financeData';
 import { RecordPaymentModal } from './payments/RecordPaymentModal';
+import { ThemedSelect } from './ThemedSelect';
+import { loadLocalState, saveLocalSlice } from '../lib/localStore';
+
+const RECON_DOT: Record<ReconciliationStatus, string> = {
+  Reconciled: '#0F766E',
+  Pending: '#D97706',
+  Unreconciled: '#B45309',
+};
 
 type PaymentsTab = 'history' | 'scheduled' | 'aging' | 'refunds';
 
@@ -53,11 +62,28 @@ function MethodIcon({ method }: { method: PaymentMethod }) {
   return <Banknote className="w-3.5 h-3.5" />;
 }
 
-export const PaymentsView: React.FC = () => {
+interface PaymentsViewProps {
+  payments?: PaymentRecord[];
+  invoices?: BillingInvoice[];
+  onRecordPayment?: (record: PaymentRecord) => void;
+  onUpdateReconciliation?: (id: string, next: ReconciliationStatus) => void;
+}
+
+export const PaymentsView: React.FC<PaymentsViewProps> = ({
+  payments: externalPayments,
+  invoices,
+  onRecordPayment,
+  onUpdateReconciliation,
+}) => {
   const [subTab, setSubTab] = useState<PaymentsTab>('history');
-  const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
-  const [scheduled, setScheduled] = useState<ScheduledPayment[]>(INITIAL_SCHEDULED_PAYMENTS);
-  const [refunds, setRefunds] = useState<RefundRecord[]>(INITIAL_REFUNDS);
+  const [localPayments, setLocalPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
+  const payments = externalPayments ?? localPayments;
+  const [scheduled, setScheduled] = useState<ScheduledPayment[]>(() =>
+    loadLocalState('scheduledPayments', INITIAL_SCHEDULED_PAYMENTS)
+  );
+  const [refunds, setRefunds] = useState<RefundRecord[]>(() =>
+    loadLocalState('refundRecords', INITIAL_REFUNDS)
+  );
 
   const [directionFilter, setDirectionFilter] = useState<'All' | PaymentDirection>('All');
   const [methodFilter, setMethodFilter] = useState<'All' | PaymentMethod>('All');
@@ -75,7 +101,9 @@ export const PaymentsView: React.FC = () => {
   const [schCategory, setSchCategory] = useState('Vendor payout');
 
   // Refund form state
-  const [rfPaymentRef, setRfPaymentRef] = useState(INITIAL_PAYMENTS[0].reference);
+  const firstIncomingRef =
+    payments.find((p) => p.direction === 'Incoming')?.reference ?? '';
+  const [rfPaymentRef, setRfPaymentRef] = useState(firstIncomingRef);
   const [rfAmount, setRfAmount] = useState('');
   const [rfReason, setRfReason] = useState('');
 
@@ -106,10 +134,17 @@ export const PaymentsView: React.FC = () => {
       else unreconciledVolume += p.amount;
     }
 
-    const collectionRate = Math.min(
-      100,
-      Math.round((incoming / TOTAL_BILLED_FOR_COLLECTION) * 1000) / 10
-    );
+    const liveTotalBilled =
+      invoices && invoices.length > 0
+        ? invoices
+            .filter((inv) => inv.status !== 'Draft')
+            .reduce((s, inv) => s + computeInvoiceTotals(inv).total, 0)
+        : TOTAL_BILLED_FOR_COLLECTION;
+
+    const collectionRate =
+      liveTotalBilled > 0
+        ? Math.min(100, Math.round((incoming / liveTotalBilled) * 1000) / 10)
+        : 0;
 
     const methodTotals: Record<PaymentMethod, number> = {
       'Bank Transfer': 0,
@@ -129,37 +164,100 @@ export const PaymentsView: React.FC = () => {
       reconciledCount,
       unreconciledVolume,
       collectionRate,
+      totalBilled: liveTotalBilled,
       methodTotals,
     };
-  }, [payments]);
+  }, [payments, invoices]);
+
+  const liveAgingBuckets = useMemo(() => {
+    if (!invoices || invoices.length === 0) return RECEIVABLE_AGING_BUCKETS;
+    const todayMs = Date.now();
+    const buckets = [
+      { id: 'current', bucket: 'Current (Not due)', sublabel: 'Due within terms', invoices: 0, amount: 0, color: '#0F766E' },
+      { id: '1-30', bucket: '1–30 days overdue', sublabel: 'Send reminder', invoices: 0, amount: 0, color: '#2A9D8F' },
+      { id: '31-60', bucket: '31–60 days overdue', sublabel: 'Follow up with finance', invoices: 0, amount: 0, color: '#D97706' },
+      { id: '60+', bucket: '60+ days overdue', sublabel: 'Escalation required', invoices: 0, amount: 0, color: '#B45309' },
+    ];
+    for (const inv of invoices) {
+      if (inv.status === 'Draft' || inv.status === 'Paid') continue;
+      const balance = Math.max(0, computeInvoiceTotals(inv).total - inv.paidAmount);
+      if (balance <= 0) continue;
+      const dueMs = new Date(`${inv.dueDate}T00:00:00Z`).getTime();
+      const daysOverdue = Math.floor((todayMs - dueMs) / 86400000);
+      const idx =
+        inv.status === 'Overdue'
+          ? daysOverdue > 60
+            ? 3
+            : daysOverdue > 30
+              ? 2
+              : 1
+          : daysOverdue <= 0
+            ? 0
+            : daysOverdue <= 30
+              ? 1
+              : daysOverdue <= 60
+                ? 2
+                : 3;
+      buckets[idx].invoices += 1;
+      buckets[idx].amount += balance;
+    }
+    return buckets;
+  }, [invoices]);
 
   const filteredPayments = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return payments.filter((p) => {
-      if (directionFilter !== 'All' && p.direction !== directionFilter) return false;
-      if (methodFilter !== 'All' && p.method !== methodFilter) return false;
-      if (!q) return true;
-      return (
-        p.counterparty.toLowerCase().includes(q) ||
-        p.reference.toLowerCase().includes(q) ||
-        (p.invoiceRef && p.invoiceRef.toLowerCase().includes(q)) ||
-        p.notes.toLowerCase().includes(q)
-      );
-    });
+    return payments
+      .filter((p) => {
+        if (directionFilter !== 'All' && p.direction !== directionFilter) return false;
+        if (methodFilter !== 'All' && p.method !== methodFilter) return false;
+        if (!q) return true;
+        return (
+          p.counterparty.toLowerCase().includes(q) ||
+          p.reference.toLowerCase().includes(q) ||
+          (p.invoiceRef && p.invoiceRef.toLowerCase().includes(q)) ||
+          p.notes.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
   }, [payments, directionFilter, methodFilter, query]);
 
+  const sortedScheduled = useMemo(
+    () =>
+      [...scheduled].sort((a, b) => {
+        if (a.status === 'Paid' && b.status !== 'Paid') return 1;
+        if (a.status !== 'Paid' && b.status === 'Paid') return -1;
+        return a.dueDate.localeCompare(b.dueDate);
+      }),
+    [scheduled]
+  );
+
+  const sortedRefunds = useMemo(
+    () => [...refunds].sort((a, b) => b.date.localeCompare(a.date)),
+    [refunds]
+  );
+
   const handleSavePayment = (record: PaymentRecord) => {
-    setPayments((prev) => [record, ...prev]);
+    if (onRecordPayment) {
+      onRecordPayment(record);
+    } else {
+      setLocalPayments((prev) => [record, ...prev]);
+    }
     setRecordModalOpen(false);
     showNotice(
-      `Recorded ${record.direction.toLowerCase()} payment of ${formatCurrency(record.amount, 0)} (${record.method}).`
+      record.invoiceRef
+        ? `Recorded ${formatCurrency(record.amount, 0)} against ${record.invoiceRef} — invoice & client balance updated.`
+        : `Recorded ${record.direction.toLowerCase()} payment of ${formatCurrency(record.amount, 0)} (${record.method}).`
     );
   };
 
   const handleChangeReconciliation = (id: string, next: ReconciliationStatus) => {
-    setPayments((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, reconciliation: next } : p))
-    );
+    if (onUpdateReconciliation) {
+      onUpdateReconciliation(id, next);
+    } else {
+      setLocalPayments((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, reconciliation: next } : p))
+      );
+    }
   };
 
   const handleExecuteScheduled = (item: ScheduledPayment) => {
@@ -175,10 +273,16 @@ export const PaymentsView: React.FC = () => {
       reconciliation: 'Pending',
       notes: `Executed from scheduled ${item.category.toLowerCase()}.`,
     };
-    setPayments((prev) => [newRec, ...prev]);
-    setScheduled((prev) =>
-      prev.map((s) => (s.id === item.id ? { ...s, status: 'Paid' } : s))
-    );
+    if (onRecordPayment) {
+      onRecordPayment(newRec);
+    } else {
+      setLocalPayments((prev) => [newRec, ...prev]);
+    }
+    setScheduled((prev) => {
+      const next = prev.map((s) => (s.id === item.id ? { ...s, status: 'Paid' as const } : s));
+      saveLocalSlice('scheduledPayments', next);
+      return next;
+    });
     showNotice(`Recorded ${formatCurrency(item.amount, 0)} for ${item.counterparty}.`);
   };
 
@@ -196,7 +300,11 @@ export const PaymentsView: React.FC = () => {
       amount: amt,
       status: 'Scheduled',
     };
-    setScheduled((prev) => [item, ...prev]);
+    setScheduled((prev) => {
+      const next = [item, ...prev];
+      saveLocalSlice('scheduledPayments', next);
+      return next;
+    });
     setSchParty('');
     setSchAmount('');
     showNotice(`Scheduled ${schDirection.toLowerCase()} payment to ${item.counterparty}.`);
@@ -213,6 +321,10 @@ export const PaymentsView: React.FC = () => {
     if (!amt || !rfReason.trim()) return;
     const source = incomingPayments.find((p) => p.reference === rfPaymentRef) || incomingPayments[0];
     if (!source) return;
+    if (amt > source.amount) {
+      showNotice(`Refund amount cannot exceed original payment (${formatCurrency(source.amount, 0)}).`);
+      return;
+    }
     const nextIdx = 11 + refunds.length;
     const entry: RefundRecord = {
       id: `ref-${Date.now()}`,
@@ -226,7 +338,11 @@ export const PaymentsView: React.FC = () => {
       reason: rfReason.trim(),
       status: 'Requested',
     };
-    setRefunds((prev) => [entry, ...prev]);
+    setRefunds((prev) => {
+      const next = [entry, ...prev];
+      saveLocalSlice('refundRecords', next);
+      return next;
+    });
     setRfAmount('');
     setRfReason('');
     showNotice(`Logged refund ${entry.refundRef} for ${entry.client}.`);
@@ -234,10 +350,14 @@ export const PaymentsView: React.FC = () => {
 
   const handleAdvanceRefundStatus = (id: string, current: RefundStatus) => {
     const next: RefundStatus = current === 'Requested' ? 'Processing' : 'Processed';
-    setRefunds((prev) => prev.map((r) => (r.id === id ? { ...r, status: next } : r)));
+    setRefunds((prev) => {
+      const updated = prev.map((r) => (r.id === id ? { ...r, status: next } : r));
+      saveLocalSlice('refundRecords', updated);
+      return updated;
+    });
   };
 
-  const totalAgingAmount = RECEIVABLE_AGING_BUCKETS.reduce((s, b) => s + b.amount, 0);
+  const totalAgingAmount = liveAgingBuckets.reduce((s, b) => s + b.amount, 0);
   const totalMethodVolume = Object.values(metrics.methodTotals).reduce((s, v) => s + v, 0) || 1;
   const totalRefunded = refunds.reduce((s, r) => s + r.amount, 0);
 
@@ -265,7 +385,7 @@ export const PaymentsView: React.FC = () => {
       )}
 
       {/* Top 4-Metric Payments KPI Strip */}
-      <section className="glass-surface rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+      <section className="glass-panel rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
         <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[112px]">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
@@ -339,7 +459,7 @@ export const PaymentsView: React.FC = () => {
       </section>
 
       {/* Main Payments Workspace */}
-      <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
+      <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
           <div className="overflow-x-auto reditus-scroll">
             <div className="inline-flex items-center gap-1 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06]">
@@ -363,7 +483,7 @@ export const PaymentsView: React.FC = () => {
           <button
             type="button"
             onClick={() => setRecordModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Record Payment
@@ -418,7 +538,7 @@ export const PaymentsView: React.FC = () => {
               </div>
             </div>
 
-            <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto reditus-scroll">
+            <div className="glass-inner rounded-[20px] p-5 overflow-x-auto reditus-scroll">
               <table className="w-full text-left border-collapse min-w-[860px]">
                 <thead>
                   <tr className="border-b border-black/[0.07] dark:border-white/[0.08] text-[12px] font-medium text-[#60757b] dark:text-[#9ab0b5]">
@@ -438,7 +558,18 @@ export const PaymentsView: React.FC = () => {
                         colSpan={7}
                         className="py-10 text-center text-[#5e7379] dark:text-[#9cb2b7]"
                       >
-                        No payment records match your filters.
+                        <div>No payment records match your filters.</div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDirectionFilter('All');
+                            setMethodFilter('All');
+                            setQuery('');
+                          }}
+                          className="mt-2 font-semibold text-[#0F766E] dark:text-[#45D1C2] hover:underline cursor-pointer"
+                        >
+                          Reset filters
+                        </button>
                       </td>
                     </tr>
                   ) : (
@@ -514,24 +645,20 @@ export const PaymentsView: React.FC = () => {
                             : `- ${formatCurrency(p.amount, 0)}`}
                         </td>
                         <td className="py-3.5 text-right">
-                          <select
+                          <ThemedSelect<ReconciliationStatus>
                             value={p.reconciliation}
-                            aria-label={`Reconciliation status for ${p.reference}`}
-                            onChange={(e) =>
-                              handleChangeReconciliation(p.id, e.target.value as ReconciliationStatus)
-                            }
-                            className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0F766E] ${RECONCILIATION_STYLES[p.reconciliation]}`}
-                          >
-                            {RECON_CYCLE.map((r) => (
-                              <option
-                                key={r}
-                                value={r}
-                                className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white"
-                              >
-                                {r}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(next) => handleChangeReconciliation(p.id, next)}
+                            ariaLabel={`Reconciliation status for ${p.reference}`}
+                            variant="pill"
+                            align="right"
+                            menuMinWidth={164}
+                            triggerClassName={`text-[11.5px] ${RECONCILIATION_STYLES[p.reconciliation]}`}
+                            options={RECON_CYCLE.map((r) => ({
+                              value: r,
+                              label: r,
+                              dotColor: RECON_DOT[r],
+                            }))}
+                          />
                         </td>
                       </tr>
                     ))
@@ -545,7 +672,7 @@ export const PaymentsView: React.FC = () => {
         {/* Sub-tab 2: Scheduled Payments */}
         {subTab === 'scheduled' && (
           <div className="flex flex-col gap-4">
-            <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto reditus-scroll">
+            <div className="glass-inner rounded-[20px] p-5 overflow-x-auto reditus-scroll">
               <div className="flex items-center gap-2 mb-3">
                 <CalendarClock className="w-4 h-4 text-[#0F766E] dark:text-[#7ccfd5]" />
                 <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
@@ -564,7 +691,14 @@ export const PaymentsView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[13px]">
-                  {scheduled.map((item) => (
+                  {sortedScheduled.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-[#5e7379] dark:text-[#9cb2b7]">
+                        No scheduled payments yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    sortedScheduled.map((item) => (
                     <tr key={item.id} className="hover:bg-white/35 dark:hover:bg-white/[0.04]">
                       <td className="py-3.5 pr-3 tabular-nums text-[#52686e] dark:text-[#b4c6ca]">
                         {item.dueDate}
@@ -619,21 +753,22 @@ export const PaymentsView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleExecuteScheduled(item)}
-                            className="h-8 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0c605a] text-white text-[12px] font-semibold cursor-pointer whitespace-nowrap"
+                            className="h-8 px-3 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[12px] font-medium cursor-pointer whitespace-nowrap"
                           >
                             Record Now
                           </button>
                         )}
                       </td>
                     </tr>
-                  ))}
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
 
             <form
               onSubmit={handleAddScheduled}
-              className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3"
+              className="glass-inner rounded-[20px] p-5 flex flex-col gap-3"
             >
               <h4 className="text-[14.5px] font-semibold text-[#111e22] dark:text-white">
                 Schedule a payment
@@ -647,26 +782,28 @@ export const PaymentsView: React.FC = () => {
                   placeholder="Party / Vendor"
                   className="h-9 px-3 rounded-xl bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white lg:col-span-2"
                 />
-                <select
+                <ThemedSelect<PaymentDirection>
                   value={schDirection}
-                  aria-label="Scheduled payment direction"
-                  onChange={(e) => setSchDirection(e.target.value as PaymentDirection)}
-                  className="h-9 px-2.5 rounded-xl bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[12.5px] text-[#111e22] dark:text-white"
-                >
-                  <option value="Outgoing" className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">Outgoing</option>
-                  <option value="Incoming" className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">Incoming</option>
-                </select>
-                <select
+                  onChange={setSchDirection}
+                  ariaLabel="Scheduled payment direction"
+                  triggerClassName="text-[12.5px]"
+                  options={[
+                    { value: 'Outgoing', label: 'Outgoing' },
+                    { value: 'Incoming', label: 'Incoming' },
+                  ]}
+                />
+                <ThemedSelect<PaymentMethod>
                   value={schMethod}
-                  aria-label="Scheduled payment method"
-                  onChange={(e) => setSchMethod(e.target.value as PaymentMethod)}
-                  className="h-9 px-2.5 rounded-xl bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[12.5px] text-[#111e22] dark:text-white"
-                >
-                  <option value="Bank Transfer" className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">Bank Transfer</option>
-                  <option value="UPI" className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">UPI</option>
-                  <option value="Card" className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">Card</option>
-                  <option value="Cash" className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">Cash</option>
-                </select>
+                  onChange={setSchMethod}
+                  ariaLabel="Scheduled payment method"
+                  triggerClassName="text-[12.5px]"
+                  options={[
+                    { value: 'Bank Transfer', label: 'Bank Transfer' },
+                    { value: 'UPI', label: 'UPI' },
+                    { value: 'Card', label: 'Card' },
+                    { value: 'Cash', label: 'Cash' },
+                  ]}
+                />
                 <input
                   type="date"
                   value={schDue}
@@ -693,7 +830,7 @@ export const PaymentsView: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  className="h-9 px-5 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold cursor-pointer whitespace-nowrap"
+                  className="h-9 px-5 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer whitespace-nowrap"
                 >
                   Add Schedule
                 </button>
@@ -705,7 +842,7 @@ export const PaymentsView: React.FC = () => {
         {/* Sub-tab 3: Receivable Aging & Collection Rate */}
         {subTab === 'aging' && (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-            <div className="lg:col-span-3 glass-subcard rounded-[20px] p-5 flex flex-col gap-4">
+            <div className="lg:col-span-3 glass-inner rounded-[20px] p-5 flex flex-col gap-4">
               <div className="flex items-baseline justify-between gap-2">
                 <div>
                   <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
@@ -721,7 +858,7 @@ export const PaymentsView: React.FC = () => {
               </div>
 
               <div className="flex flex-col gap-4 pt-1">
-                {RECEIVABLE_AGING_BUCKETS.map((b) => {
+                {liveAgingBuckets.map((b) => {
                   const pct = totalAgingAmount > 0 ? (b.amount / totalAgingAmount) * 100 : 0;
                   return (
                     <div key={b.id} className="flex flex-col gap-1.5">
@@ -754,7 +891,7 @@ export const PaymentsView: React.FC = () => {
             </div>
 
             <div className="lg:col-span-2 flex flex-col gap-4">
-              <div className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3">
+              <div className="glass-inner rounded-[20px] p-5 flex flex-col gap-3">
                 <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
                   Payment collection rate
                 </span>
@@ -774,11 +911,11 @@ export const PaymentsView: React.FC = () => {
                 </div>
                 <p className="text-[12px] text-[#5e7379] dark:text-[#9cb2b7] tabular-nums">
                   {formatCurrency(metrics.incoming, 0)} collected out of{' '}
-                  {formatCurrency(TOTAL_BILLED_FOR_COLLECTION, 0)} billed this cycle.
+                  {formatCurrency(metrics.totalBilled, 0)} billed this cycle.
                 </p>
               </div>
 
-              <div className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3">
+              <div className="glass-inner rounded-[20px] p-5 flex flex-col gap-3">
                 <h4 className="text-[14.5px] font-semibold text-[#111e22] dark:text-white">
                   Volume by payment method
                 </h4>
@@ -810,7 +947,7 @@ export const PaymentsView: React.FC = () => {
         {/* Sub-tab 4: Refund Tracking */}
         {subTab === 'refunds' && (
           <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
-            <div className="xl:col-span-3 glass-subcard rounded-[20px] p-5 overflow-x-auto reditus-scroll">
+            <div className="xl:col-span-3 glass-inner rounded-[20px] p-5 overflow-x-auto reditus-scroll">
               <div className="flex items-baseline justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
                   <RotateCcw className="w-4 h-4 text-[#0F766E] dark:text-[#7ccfd5]" />
@@ -834,7 +971,14 @@ export const PaymentsView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[13px]">
-                  {refunds.map((rf) => (
+                  {sortedRefunds.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-[#5e7379] dark:text-[#9cb2b7]">
+                        No refund records logged.
+                      </td>
+                    </tr>
+                  ) : (
+                    sortedRefunds.map((rf) => (
                     <tr key={rf.id}>
                       <td className="py-3 pr-3 tabular-nums">
                         <div className="font-semibold text-[#0F766E] dark:text-[#7ccfd5]">
@@ -872,7 +1016,7 @@ export const PaymentsView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleAdvanceRefundStatus(rf.id, rf.status)}
-                              className="px-2 py-0.5 rounded-lg bg-[#0F766E] text-white text-[11px] font-semibold cursor-pointer"
+                              className="px-2 py-0.5 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[11px] font-medium cursor-pointer"
                             >
                               {rf.status === 'Requested' ? 'Process' : 'Complete'}
                             </button>
@@ -880,14 +1024,15 @@ export const PaymentsView: React.FC = () => {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
 
             <form
               onSubmit={handleLogRefund}
-              className="xl:col-span-2 glass-subcard rounded-[20px] p-5 flex flex-col gap-3 h-fit"
+              className="xl:col-span-2 glass-inner rounded-[20px] p-5 flex flex-col gap-3 h-fit"
             >
               <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
                 Log a refund
@@ -899,21 +1044,17 @@ export const PaymentsView: React.FC = () => {
                 <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
                   Original Payment
                 </label>
-                <select
+                <ThemedSelect
                   value={rfPaymentRef}
-                  onChange={(e) => setRfPaymentRef(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[12.5px] text-[#111e22] dark:text-white"
-                >
-                  {incomingPayments.map((p) => (
-                    <option
-                      key={p.id}
-                      value={p.reference}
-                      className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white"
-                    >
-                      {p.counterparty} · {formatCurrency(p.amount, 0)} ({p.reference.slice(0, 12)})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setRfPaymentRef}
+                  ariaLabel="Original Payment"
+                  triggerClassName="text-[12.5px]"
+                  options={incomingPayments.map((p) => ({
+                    value: p.reference,
+                    label: `${p.counterparty} · ${formatCurrency(p.amount, 0)}`,
+                    sublabel: p.reference,
+                  }))}
+                />
               </div>
               <div>
                 <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
@@ -944,7 +1085,7 @@ export const PaymentsView: React.FC = () => {
               </div>
               <button
                 type="submit"
-                className="h-9 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer"
               >
                 Submit Refund
               </button>
@@ -955,6 +1096,7 @@ export const PaymentsView: React.FC = () => {
 
       {recordModalOpen && (
         <RecordPaymentModal
+          invoices={invoices}
           onSave={handleSavePayment}
           onClose={() => setRecordModalOpen(false)}
         />

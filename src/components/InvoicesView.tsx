@@ -6,25 +6,21 @@ import {
   Pencil,
   FileText,
   IndianRupee,
-  ArrowRight,
   Pause,
   Play,
   BellRing,
   CheckCircle2,
-  ReceiptText,
+  Download,
+  Paperclip,
   X,
 } from 'lucide-react';
 import {
   BillingInvoice,
-  CreditNote,
   INITIAL_BILLING_INVOICES,
-  INITIAL_CREDIT_NOTES,
-  INITIAL_QUOTATIONS,
   INITIAL_REMINDER_RULES,
   INITIAL_RETAINERS,
   InvoiceStatus,
   PAYMENT_TERMS_DAYS,
-  QuotationItem,
   RecurringRetainer,
   ReminderRule,
   STATUS_PILL_STYLES,
@@ -34,14 +30,26 @@ import {
 import { formatCurrency } from '../data/financeData';
 import { InvoiceEditorModal } from './billing/InvoiceEditorModal';
 import { InvoicePdfModal } from './billing/InvoicePdfModal';
+import { PaymentsView } from './PaymentsView';
+import { PaymentRecord, ReconciliationStatus } from '../data/paymentsData';
+import { ThemedSelect } from './ThemedSelect';
+import { loadLocalState, saveLocalSlice } from '../lib/localStore';
 
-type BillingTab = 'register' | 'quotations' | 'retainers' | 'credits';
+const STATUS_DOT: Record<InvoiceStatus, string> = {
+  Sent: '#2A9D8F',
+  Paid: '#0F766E',
+  'Partially paid': '#D97706',
+  Overdue: '#C83E2B',
+  Draft: '#6B7280',
+};
+
+type BillingTab = 'register' | 'payments' | 'retainers' | 'reminders';
 
 const SUB_TABS: { id: BillingTab; label: string }[] = [
   { id: 'register', label: 'Invoice Register' },
-  { id: 'quotations', label: 'Quotations & Estimates' },
+  { id: 'payments', label: 'Payments' },
   { id: 'retainers', label: 'Recurring Retainers' },
-  { id: 'credits', label: 'Credit Notes & Reminders' },
+  { id: 'reminders', label: 'Reminders' },
 ];
 
 const ALL_STATUSES: InvoiceStatus[] = ['Draft', 'Sent', 'Partially paid', 'Paid', 'Overdue'];
@@ -55,13 +63,36 @@ function nextInvoiceNumber(invoices: BillingInvoice[]): string {
   return `INV-${maxNum + 1}`;
 }
 
-export const InvoicesView: React.FC = () => {
+interface InvoicesViewProps {
+  invoices?: BillingInvoice[];
+  clientNames?: string[];
+  onSaveInvoice?: (inv: BillingInvoice) => void;
+  onStatusChange?: (invoiceId: string, nextStatus: InvoiceStatus) => void;
+  onRecordInvoicePayment?: (inv: BillingInvoice, amount: number) => void;
+  payments?: PaymentRecord[];
+  onRecordPayment?: (record: PaymentRecord) => void;
+  onUpdateReconciliation?: (id: string, next: ReconciliationStatus) => void;
+}
+
+export const InvoicesView: React.FC<InvoicesViewProps> = ({
+  invoices: externalInvoices,
+  clientNames = [],
+  onSaveInvoice,
+  onStatusChange,
+  onRecordInvoicePayment,
+  payments,
+  onRecordPayment,
+  onUpdateReconciliation,
+}) => {
   const [subTab, setSubTab] = useState<BillingTab>('register');
-  const [invoices, setInvoices] = useState<BillingInvoice[]>(INITIAL_BILLING_INVOICES);
-  const [quotations, setQuotations] = useState<QuotationItem[]>(INITIAL_QUOTATIONS);
-  const [retainers, setRetainers] = useState<RecurringRetainer[]>(INITIAL_RETAINERS);
-  const [creditNotes, setCreditNotes] = useState<CreditNote[]>(INITIAL_CREDIT_NOTES);
-  const [reminders, setReminders] = useState<ReminderRule[]>(INITIAL_REMINDER_RULES);
+  const [localInvoices, setLocalInvoices] = useState<BillingInvoice[]>(INITIAL_BILLING_INVOICES);
+  const invoices = externalInvoices ?? localInvoices;
+  const [retainers, setRetainers] = useState<RecurringRetainer[]>(() =>
+    loadLocalState('billingRetainers', INITIAL_RETAINERS)
+  );
+  const [reminders, setReminders] = useState<ReminderRule[]>(() =>
+    loadLocalState('billingReminders', INITIAL_REMINDER_RULES)
+  );
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | InvoiceStatus>('All');
@@ -72,12 +103,6 @@ export const InvoicesView: React.FC = () => {
   const [paymentModalInv, setPaymentModalInv] = useState<BillingInvoice | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<string>('');
   const [notice, setNotice] = useState<string | null>(null);
-
-  // Credit Note form state
-  const [cnInvoiceRef, setCnInvoiceRef] = useState(INITIAL_BILLING_INVOICES[0].number);
-  const [cnClient, setCnClient] = useState(INITIAL_BILLING_INVOICES[0].client);
-  const [cnAmount, setCnAmount] = useState('');
-  const [cnReason, setCnReason] = useState('');
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -125,26 +150,33 @@ export const InvoicesView: React.FC = () => {
 
   const filteredInvoices = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return invoices.filter((inv) => {
-      if (statusFilter !== 'All' && inv.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        inv.number.toLowerCase().includes(q) ||
-        inv.client.toLowerCase().includes(q) ||
-        inv.clientEmail.toLowerCase().includes(q)
-      );
-    });
+    return invoices
+      .filter((inv) => {
+        if (statusFilter !== 'All' && inv.status !== statusFilter) return false;
+        if (!q) return true;
+        return (
+          inv.number.toLowerCase().includes(q) ||
+          inv.client.toLowerCase().includes(q) ||
+          inv.clientEmail.toLowerCase().includes(q) ||
+          inv.status.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || b.number.localeCompare(a.number));
   }, [invoices, query, statusFilter]);
 
   const handleSaveInvoice = (saved: BillingInvoice) => {
-    setInvoices((prev) => {
-      const exists = prev.some((i) => i.id === saved.id);
-      if (exists) return prev.map((i) => (i.id === saved.id ? saved : i));
-      return [saved, ...prev];
-    });
+    if (onSaveInvoice) {
+      onSaveInvoice(saved);
+    } else {
+      setLocalInvoices((prev) => {
+        const exists = prev.some((i) => i.id === saved.id);
+        if (exists) return prev.map((i) => (i.id === saved.id ? saved : i));
+        return [saved, ...prev];
+      });
+    }
     setEditorOpen(false);
     setEditingInvoice(null);
-    showNotice(editingInvoice ? `Updated ${saved.number}.` : `Created ${saved.number}.`);
+    showNotice(editingInvoice ? `Updated ${saved.number}.` : `Added ${saved.number}.`);
   };
 
   const handleDuplicate = (inv: BillingInvoice) => {
@@ -158,23 +190,31 @@ export const InvoicesView: React.FC = () => {
       dueDate: addDaysToIso(today, PAYMENT_TERMS_DAYS[inv.terms]),
       status: 'Draft',
       paidAmount: 0,
+      attachmentName: undefined,
+      attachmentUrl: undefined,
       items: inv.items.map((it, idx) => ({ ...it, id: `dup-${Date.now()}-${idx}` })),
     };
-    setInvoices((prev) => [copy, ...prev]);
+    if (onSaveInvoice) {
+      onSaveInvoice(copy);
+    } else {
+      setLocalInvoices((prev) => [copy, ...prev]);
+    }
     showNotice(`Duplicated ${inv.number} as ${num} (Draft).`);
   };
 
   const handleInlineStatusChange = (inv: BillingInvoice, nextStatus: InvoiceStatus) => {
+    if (onStatusChange) {
+      onStatusChange(inv.id, nextStatus);
+      return;
+    }
     const { total } = computeInvoiceTotals(inv);
-    setInvoices((prev) =>
+    setLocalInvoices((prev) =>
       prev.map((row) => {
         if (row.id !== inv.id) return row;
         let nextPaid = row.paidAmount;
         if (nextStatus === 'Paid') nextPaid = total;
         else if (nextStatus === 'Draft' || nextStatus === 'Sent') nextPaid = 0;
-        else if (nextStatus === 'Partially paid' && nextPaid === 0) {
-          nextPaid = Math.round(total * 0.5);
-        } else if (nextStatus === 'Partially paid' && nextPaid >= total) {
+        else if (nextStatus === 'Partially paid' && (nextPaid === 0 || nextPaid >= total)) {
           nextPaid = Math.round(total * 0.5);
         }
         return { ...row, status: nextStatus, paidAmount: nextPaid };
@@ -199,13 +239,17 @@ export const InvoicesView: React.FC = () => {
     const nextPaid = Math.min(total, paymentModalInv.paidAmount + amt);
     const nextStatus: InvoiceStatus = nextPaid >= total ? 'Paid' : 'Partially paid';
 
-    setInvoices((prev) =>
-      prev.map((row) =>
-        row.id === paymentModalInv.id
-          ? { ...row, paidAmount: nextPaid, status: nextStatus }
-          : row
-      )
-    );
+    if (onRecordInvoicePayment) {
+      onRecordInvoicePayment(paymentModalInv, amt);
+    } else {
+      setLocalInvoices((prev) =>
+        prev.map((row) =>
+          row.id === paymentModalInv.id
+            ? { ...row, paidAmount: nextPaid, status: nextStatus }
+            : row
+        )
+      );
+    }
     showNotice(
       `Recorded ${formatCurrency(amt, 0)} on ${paymentModalInv.number} (${nextStatus}).`
     );
@@ -213,34 +257,12 @@ export const InvoicesView: React.FC = () => {
     setPaymentAmount('');
   };
 
-  const handleConvertQuotation = (qt: QuotationItem) => {
-    const num = nextInvoiceNumber(invoices);
-    const today = new Date().toISOString().slice(0, 10);
-    const newInv: BillingInvoice = {
-      id: `bi-qt-${Date.now()}`,
-      number: num,
-      client: qt.client,
-      clientEmail: qt.clientEmail,
-      clientGstin: '',
-      issueDate: today,
-      dueDate: addDaysToIso(today, PAYMENT_TERMS_DAYS['Net 15']),
-      terms: 'Net 15',
-      status: 'Draft',
-      discountPct: 0,
-      taxPct: qt.taxPct,
-      paidAmount: 0,
-      notes: `Converted from quotation ${qt.number}.`,
-      items: [{ id: `qtl-${Date.now()}`, description: qt.summary, qty: 1, rate: qt.amount }],
-    };
-    setInvoices((prev) => [newInv, ...prev]);
-    setQuotations((prev) =>
-      prev.map((row) => (row.id === qt.id ? { ...row, status: 'Converted' } : row))
-    );
-    showNotice(`Converted ${qt.number} into ${num} (Draft).`);
-  };
-
   const handleToggleRetainer = (id: string) => {
-    setRetainers((prev) => prev.map((r) => (r.id === id ? { ...r, active: !r.active } : r)));
+    setRetainers((prev) => {
+      const next = prev.map((r) => (r.id === id ? { ...r, active: !r.active } : r));
+      saveLocalSlice('billingRetainers', next);
+      return next;
+    });
   };
 
   const handleGenerateRetainerInvoice = (ret: RecurringRetainer) => {
@@ -262,40 +284,20 @@ export const InvoicesView: React.FC = () => {
       notes: `${ret.cadence} retainer invoice generated automatically.`,
       items: [{ id: `rtl-${Date.now()}`, description: ret.description, qty: 1, rate: ret.amount }],
     };
-    setInvoices((prev) => [inv, ...prev]);
+    if (onSaveInvoice) {
+      onSaveInvoice(inv);
+    } else {
+      setLocalInvoices((prev) => [inv, ...prev]);
+    }
     showNotice(`Generated ${num} for ${ret.client} (Sent).`);
   };
 
-  const handleSelectCnInvoice = (ref: string) => {
-    setCnInvoiceRef(ref);
-    const found = invoices.find((i) => i.number === ref);
-    if (found) setCnClient(found.client);
-  };
-
-  const handleIssueCreditNote = (e: React.FormEvent) => {
-    e.preventDefault();
-    const amt = Math.max(0, Number(cnAmount) || 0);
-    if (!amt || !cnReason.trim()) return;
-    const nextIdx = 16 + creditNotes.length;
-    const note: CreditNote = {
-      id: `cn-${Date.now()}`,
-      number: `CN-00${nextIdx}`,
-      invoiceRef: cnInvoiceRef,
-      client: cnClient,
-      amount: amt,
-      reason: cnReason.trim(),
-      issueDate: new Date().toISOString().slice(0, 10),
-    };
-    setCreditNotes((prev) => [note, ...prev]);
-    setCnAmount('');
-    setCnReason('');
-    showNotice(`Issued ${note.number} against ${note.invoiceRef}.`);
-  };
-
   const handleToggleReminder = (id: string) => {
-    setReminders((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r))
-    );
+    setReminders((prev) => {
+      const next = prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r));
+      saveLocalSlice('billingReminders', next);
+      return next;
+    });
   };
 
   return (
@@ -321,58 +323,93 @@ export const InvoicesView: React.FC = () => {
         </div>
       )}
 
-      {/* Top 4-Metric Billing KPI Strip */}
-      <section className="glass-surface rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
-        <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
-          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
-            Total invoiced
-          </span>
-          <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#111e22] dark:text-white tabular-nums mt-2">
-            {formatCurrency(summary.totalInvoiced, 0)}
-          </span>
-        </div>
-        <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
-          <div className="flex items-center justify-between gap-2">
+      {/* Top 4-Metric Billing KPI Strip (hidden on Payments tab so Payments shows its own KPI strip) */}
+      {subTab !== 'payments' && (
+        <section className="glass-panel rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+          <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
             <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
-              Collected
+              Total invoiced
             </span>
-            <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_PILL_STYLES.Paid}`}
-            >
-              {statusCounts.Paid} Paid
+            <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#111e22] dark:text-white tabular-nums mt-2">
+              {formatCurrency(summary.totalInvoiced, 0)}
             </span>
           </div>
-          <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#0F766E] dark:text-[#45D1C2] tabular-nums mt-2">
-            {formatCurrency(summary.collected, 0)}
-          </span>
-        </div>
-        <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
-          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
-            Outstanding
-          </span>
-          <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#0F766E] dark:text-[#7ccfd5] tabular-nums mt-2">
-            {formatCurrency(summary.outstanding, 0)}
-          </span>
-        </div>
-        <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
-              Overdue
-            </span>
-            <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_PILL_STYLES.Overdue}`}
-            >
-              {statusCounts.Overdue} Overdue
+          <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
+                Collected
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_PILL_STYLES.Paid}`}
+              >
+                {statusCounts.Paid} Paid
+              </span>
+            </div>
+            <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#0F766E] dark:text-[#45D1C2] tabular-nums mt-2">
+              {formatCurrency(summary.collected, 0)}
             </span>
           </div>
-          <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#B45309] dark:text-[#F6B95E] tabular-nums mt-2">
-            {formatCurrency(summary.overdue, 0)}
-          </span>
+          <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
+            <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
+              Outstanding
+            </span>
+            <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#0F766E] dark:text-[#7ccfd5] tabular-nums mt-2">
+              {formatCurrency(summary.outstanding, 0)}
+            </span>
+          </div>
+          <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
+                Overdue
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_PILL_STYLES.Overdue}`}
+              >
+                {statusCounts.Overdue} Overdue
+              </span>
+            </div>
+            <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#B45309] dark:text-[#F6B95E] tabular-nums mt-2">
+              {formatCurrency(summary.overdue, 0)}
+            </span>
+          </div>
+        </section>
+      )}
+
+      {/* Embedded Payments View: render tab bar cleanly above so there is zero card-inside-card nesting */}
+      {subTab === 'payments' && (
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="overflow-x-auto reditus-scroll">
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06]">
+                {SUB_TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSubTab(t.id)}
+                    className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      subTab === t.id
+                        ? 'bg-[#0F766E] text-white shadow-sm'
+                        : 'text-[#42585e] dark:text-[#b4c6ca] hover:text-[#111e22] dark:hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <PaymentsView
+            payments={payments}
+            invoices={invoices}
+            onRecordPayment={onRecordPayment}
+            onUpdateReconciliation={onUpdateReconciliation}
+          />
         </div>
-      </section>
+      )}
 
       {/* Main Billing Workspace */}
-      <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
+      {subTab !== 'payments' && (
+      <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
           <div className="overflow-x-auto reditus-scroll">
             <div className="inline-flex items-center gap-1 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06]">
@@ -399,10 +436,10 @@ export const InvoicesView: React.FC = () => {
               setEditingInvoice(null);
               setEditorOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Create Invoice
+            Add Invoice
           </button>
         </div>
 
@@ -452,7 +489,7 @@ export const InvoicesView: React.FC = () => {
               </div>
             </div>
 
-            <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto reditus-scroll">
+            <div className="glass-inner rounded-[20px] p-5 overflow-x-auto reditus-scroll">
               <table className="w-full text-left border-collapse min-w-[820px]">
                 <thead>
                   <tr className="border-b border-black/[0.07] dark:border-white/[0.08] text-[12px] font-medium text-[#60757b] dark:text-[#9ab0b5]">
@@ -472,7 +509,17 @@ export const InvoicesView: React.FC = () => {
                         colSpan={7}
                         className="py-10 text-center text-[#5e7379] dark:text-[#9cb2b7]"
                       >
-                        No invoices match your filter.
+                        <div>No invoices match your filter.</div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStatusFilter('All');
+                            setQuery('');
+                          }}
+                          className="mt-2 font-semibold text-[#0F766E] dark:text-[#45D1C2] hover:underline cursor-pointer"
+                        >
+                          Reset filters
+                        </button>
                       </td>
                     </tr>
                   ) : (
@@ -485,11 +532,14 @@ export const InvoicesView: React.FC = () => {
                           className="hover:bg-white/35 dark:hover:bg-white/[0.04] transition-colors"
                         >
                           <td className="py-3.5 pr-3">
-                            <div className="font-semibold text-[#0F766E] dark:text-[#7ccfd5] tabular-nums">
+                            <div className="flex items-center gap-1.5 font-semibold text-[#0F766E] dark:text-[#7ccfd5] tabular-nums">
                               {inv.number}
+                              {inv.attachmentUrl && (
+                                <Paperclip className="w-3 h-3 text-[#2A9D8F]" />
+                              )}
                             </div>
-                            <div className="text-[11px] text-[#6d8288] dark:text-[#8ea5aa]">
-                              {inv.discountPct > 0 ? `${inv.discountPct}% disc · ` : ''}GST {inv.taxPct}%
+                            <div className="text-[11px] text-[#6d8288] dark:text-[#8ea5aa] truncate max-w-[140px]">
+                              {inv.attachmentName || (inv.taxPct > 0 ? `GST ${inv.taxPct}%` : 'Quick entry')}
                             </div>
                           </td>
                           <td className="py-3.5 pr-3">
@@ -528,24 +578,19 @@ export const InvoicesView: React.FC = () => {
                             )}
                           </td>
                           <td className="py-3.5 pr-3">
-                            <select
+                            <ThemedSelect<InvoiceStatus>
                               value={inv.status}
-                              aria-label={`Change status for ${inv.number}`}
-                              onChange={(e) =>
-                                handleInlineStatusChange(inv, e.target.value as InvoiceStatus)
-                              }
-                              className={`px-2.5 py-1 rounded-full text-[12px] font-semibold border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0F766E] ${STATUS_PILL_STYLES[inv.status]}`}
-                            >
-                              {ALL_STATUSES.map((s) => (
-                                <option
-                                  key={s}
-                                  value={s}
-                                  className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white"
-                                >
-                                  {s}
-                                </option>
-                              ))}
-                            </select>
+                              onChange={(next) => handleInlineStatusChange(inv, next)}
+                              ariaLabel={`Change status for ${inv.number}`}
+                              variant="pill"
+                              menuMinWidth={164}
+                              triggerClassName={STATUS_PILL_STYLES[inv.status]}
+                              options={ALL_STATUSES.map((s) => ({
+                                value: s,
+                                label: s,
+                                dotColor: STATUS_DOT[s],
+                              }))}
+                            />
                           </td>
                           <td className="py-3.5 text-right">
                             <div className="inline-flex items-center justify-end gap-1">
@@ -560,15 +605,27 @@ export const InvoicesView: React.FC = () => {
                                   <IndianRupee className="w-4 h-4" />
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                title="Preview / Save PDF"
-                                aria-label={`Preview PDF for ${inv.number}`}
-                                onClick={() => setPreviewInvoice(inv)}
-                                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#0F766E] dark:text-[#7ccfd5] hover:bg-[#0F766E]/10 cursor-pointer"
-                              >
-                                <FileText className="w-4 h-4" />
-                              </button>
+                              {inv.attachmentUrl ? (
+                                <a
+                                  href={inv.attachmentUrl}
+                                  download={inv.attachmentName || `${inv.number}.pdf`}
+                                  title={`Download ${inv.attachmentName || 'PDF'}`}
+                                  aria-label={`Download PDF for ${inv.number}`}
+                                  className="w-8 h-8 rounded-lg flex items-center justify-center text-[#0F766E] dark:text-[#45D1C2] hover:bg-[#0F766E]/10 cursor-pointer"
+                                >
+                                  <Download className="w-4 h-4" />
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  title="Preview / Save PDF"
+                                  aria-label={`Preview PDF for ${inv.number}`}
+                                  onClick={() => setPreviewInvoice(inv)}
+                                  className="w-8 h-8 rounded-lg flex items-center justify-center text-[#0F766E] dark:text-[#7ccfd5] hover:bg-[#0F766E]/10 cursor-pointer"
+                                >
+                                  <FileText className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 title="Edit invoice"
@@ -602,87 +659,7 @@ export const InvoicesView: React.FC = () => {
           </div>
         )}
 
-        {/* Sub-tab 2: Quotations & Estimates */}
-        {subTab === 'quotations' && (
-          <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto reditus-scroll">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
-                  Quotations & estimates
-                </h3>
-                <p className="text-[12.5px] text-[#5e7379] dark:text-[#9cb2b7]">
-                  Convert approved client estimates into draft invoices in one click.
-                </p>
-              </div>
-            </div>
-            <table className="w-full text-left border-collapse min-w-[700px]">
-              <thead>
-                <tr className="border-b border-black/[0.07] dark:border-white/[0.08] text-[12px] font-medium text-[#60757b] dark:text-[#9ab0b5]">
-                  <th className="pb-3 font-medium">Quote #</th>
-                  <th className="pb-3 font-medium">Client & Scope</th>
-                  <th className="pb-3 font-medium">Valid Until</th>
-                  <th className="pb-3 font-medium text-right">Estimate (excl. GST)</th>
-                  <th className="pb-3 font-medium">Status</th>
-                  <th className="pb-3 font-medium text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[13px]">
-                {quotations.map((qt) => (
-                  <tr key={qt.id} className="hover:bg-white/35 dark:hover:bg-white/[0.04]">
-                    <td className="py-3.5 pr-3 font-semibold text-[#0F766E] dark:text-[#7ccfd5] tabular-nums">
-                      {qt.number}
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <div className="font-semibold text-[#111e22] dark:text-white">
-                        {qt.client}
-                      </div>
-                      <div className="text-[12px] text-[#5e7379] dark:text-[#9cb2b7]">
-                        {qt.summary}
-                      </div>
-                    </td>
-                    <td className="py-3.5 pr-3 tabular-nums text-[#52686e] dark:text-[#b4c6ca]">
-                      {qt.validUntil}
-                    </td>
-                    <td className="py-3.5 px-3 text-right tabular-nums font-semibold text-[#111e22] dark:text-white">
-                      {formatCurrency(qt.amount, 0)}
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${
-                          qt.status === 'Converted' || qt.status === 'Approved'
-                            ? STATUS_PILL_STYLES.Paid
-                            : qt.status === 'Sent'
-                              ? STATUS_PILL_STYLES.Sent
-                              : STATUS_PILL_STYLES.Draft
-                        }`}
-                      >
-                        {qt.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 text-right">
-                      {qt.status === 'Converted' ? (
-                        <span className="text-[12px] font-medium text-[#5e7379] dark:text-[#9cb2b7]">
-                          Invoiced
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleConvertQuotation(qt)}
-                          className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0c605a] text-white text-[12px] font-semibold cursor-pointer whitespace-nowrap"
-                        >
-                          Convert to Invoice
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Sub-tab 3: Recurring Retainers */}
+        {/* Sub-tab 2: Recurring Retainers */}
         {subTab === 'retainers' && (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {retainers.map((ret) => {
@@ -690,7 +667,7 @@ export const InvoicesView: React.FC = () => {
               return (
                 <div
                   key={ret.id}
-                  className="glass-subcard rounded-[20px] p-5 flex flex-col justify-between gap-4"
+                  className="glass-inner rounded-[20px] p-5 flex flex-col justify-between gap-4"
                 >
                   <div className="flex flex-col gap-2">
                     <div className="flex items-start justify-between gap-2">
@@ -743,7 +720,7 @@ export const InvoicesView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleGenerateRetainerInvoice(ret)}
-                      className="flex-1 h-9 px-3 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[12.5px] font-semibold cursor-pointer"
+                      className="flex-1 h-9 px-3 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[12.5px] font-medium cursor-pointer"
                     >
                       Generate Invoice
                     </button>
@@ -754,159 +731,62 @@ export const InvoicesView: React.FC = () => {
           </div>
         )}
 
-        {/* Sub-tab 4: Credit Notes & Automated Reminders */}
-        {subTab === 'credits' && (
-          <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
-            <div className="xl:col-span-3 flex flex-col gap-4">
-              <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto">
-                <div className="flex items-center gap-2 mb-3">
-                  <ReceiptText className="w-4 h-4 text-[#0F766E] dark:text-[#7ccfd5]" />
-                  <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
-                    Credit notes
-                  </h3>
-                </div>
-                <table className="w-full text-left border-collapse min-w-[500px]">
-                  <thead>
-                    <tr className="border-b border-black/[0.07] dark:border-white/[0.08] text-[12px] font-medium text-[#60757b] dark:text-[#9ab0b5]">
-                      <th className="pb-2.5 font-medium">Credit Note</th>
-                      <th className="pb-2.5 font-medium">Invoice Ref</th>
-                      <th className="pb-2.5 font-medium">Client & Reason</th>
-                      <th className="pb-2.5 font-medium text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[13px]">
-                    {creditNotes.map((cn) => (
-                      <tr key={cn.id}>
-                        <td className="py-3 pr-3 font-semibold text-[#0F766E] dark:text-[#7ccfd5] tabular-nums">
-                          <div>{cn.number}</div>
-                          <div className="text-[11px] font-normal text-[#6d8288] dark:text-[#8ea5aa]">
-                            {cn.issueDate}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-3 tabular-nums text-[#52686e] dark:text-[#b4c6ca]">
-                          {cn.invoiceRef}
-                        </td>
-                        <td className="py-3 pr-3">
-                          <div className="font-medium text-[#111e22] dark:text-white">
-                            {cn.client}
-                          </div>
-                          <div className="text-[12px] text-[#5e7379] dark:text-[#9cb2b7]">
-                            {cn.reason}
-                          </div>
-                        </td>
-                        <td className="py-3 text-right tabular-nums font-semibold text-[#B45309] dark:text-[#F6B95E]">
-                          - {formatCurrency(cn.amount, 0)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <form
-                onSubmit={handleIssueCreditNote}
-                className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3"
-              >
-                <h4 className="text-[14.5px] font-semibold text-[#111e22] dark:text-white">
-                  Issue credit note
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <select
-                    value={cnInvoiceRef}
-                    aria-label="Reference invoice"
-                    onChange={(e) => handleSelectCnInvoice(e.target.value)}
-                    className="h-9 px-3 rounded-xl bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white"
-                  >
-                    {invoices.map((i) => (
-                      <option
-                        key={i.id}
-                        value={i.number}
-                        className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white"
-                      >
-                        {i.number} · {i.client}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={cnAmount}
-                    onChange={(e) => setCnAmount(e.target.value)}
-                    placeholder="Amount (₹)"
-                    className="h-9 px-3 rounded-xl bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[13px] tabular-nums text-[#111e22] dark:text-white"
-                  />
+        {/* Sub-tab 3: Automated Invoice Reminders */}
+        {subTab === 'reminders' && (
+          <div className="glass-inner rounded-[20px] p-5 flex flex-col gap-3 max-w-2xl">
+            <div className="flex items-center gap-2 mb-1">
+              <BellRing className="w-4 h-4 text-[#0F766E] dark:text-[#7ccfd5]" />
+              <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
+                Automated invoice reminders
+              </h3>
+            </div>
+            <p className="text-[12.5px] text-[#5e7379] dark:text-[#9cb2b7] -mt-1">
+              Automatically follow up on sent and overdue invoices.
+            </p>
+            <div className="divide-y divide-black/[0.05] dark:divide-white/[0.07]">
+              {reminders.map((rule) => (
+                <div
+                  key={rule.id}
+                  className="py-3.5 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="text-[13.5px] font-semibold text-[#111e22] dark:text-white">
+                      {rule.label}
+                    </div>
+                    <div className="text-[12px] text-[#5e7379] dark:text-[#9cb2b7]">
+                      {rule.timing} · {rule.channel}
+                    </div>
+                  </div>
                   <button
-                    type="submit"
-                    className="h-9 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold cursor-pointer"
+                    type="button"
+                    role="switch"
+                    aria-checked={rule.enabled}
+                    aria-label={`Toggle ${rule.label}`}
+                    onClick={() => handleToggleReminder(rule.id)}
+                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
+                      rule.enabled ? 'bg-[#0F766E]' : 'bg-black/15 dark:bg-white/20'
+                    }`}
                   >
-                    Issue Credit Note
+                    <span
+                      className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                        rule.enabled ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
                   </button>
                 </div>
-                <input
-                  type="text"
-                  required
-                  value={cnReason}
-                  onChange={(e) => setCnReason(e.target.value)}
-                  placeholder="Reason (e.g. Service credit, scope adjustment)"
-                  className="h-9 px-3 rounded-xl bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white"
-                />
-              </form>
-            </div>
-
-            <div className="xl:col-span-2 glass-subcard rounded-[20px] p-5 flex flex-col gap-3 h-fit">
-              <div className="flex items-center gap-2 mb-1">
-                <BellRing className="w-4 h-4 text-[#0F766E] dark:text-[#7ccfd5]" />
-                <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
-                  Automated invoice reminders
-                </h3>
-              </div>
-              <p className="text-[12.5px] text-[#5e7379] dark:text-[#9cb2b7] -mt-1">
-                Automatically follow up on sent and overdue invoices.
-              </p>
-              <div className="divide-y divide-black/[0.05] dark:divide-white/[0.07]">
-                {reminders.map((rule) => (
-                  <div
-                    key={rule.id}
-                    className="py-3.5 flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="text-[13.5px] font-semibold text-[#111e22] dark:text-white">
-                        {rule.label}
-                      </div>
-                      <div className="text-[12px] text-[#5e7379] dark:text-[#9cb2b7]">
-                        {rule.timing} · {rule.channel}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={rule.enabled}
-                      aria-label={`Toggle ${rule.label}`}
-                      onClick={() => handleToggleReminder(rule.id)}
-                      className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
-                        rule.enabled ? 'bg-[#0F766E]' : 'bg-black/15 dark:bg-white/20'
-                      }`}
-                    >
-                      <span
-                        className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                          rule.enabled ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                ))}
-              </div>
+              ))}
             </div>
           </div>
         )}
       </section>
+      )}
 
       {/* Create / Edit Modal */}
       {editorOpen && (
         <InvoiceEditorModal
           initial={editingInvoice}
           nextNumber={nextInvoiceNumber(invoices)}
+          clientNames={clientNames}
           onSave={handleSaveInvoice}
           onClose={() => {
             setEditorOpen(false);
@@ -976,7 +856,7 @@ export const InvoicesView: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="h-9 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer"
               >
                 Save Payment
               </button>

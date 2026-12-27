@@ -1,20 +1,32 @@
 import React, { useMemo } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { PROFIT_ALLOCATION, formatCurrency, formatCompactINR } from '../data/financeData';
+import { formatCurrency, formatCompactINR } from '../data/financeData';
 import { RadialAllocationChart, type RadialAllocationDatum } from './ui/radial-allocation-chart';
 
 interface ProfitAllocationCardProps {
   netProfit: number;
+  companyRetainedPct?: number;
   onExpand: () => void;
 }
 
 export const ProfitAllocationCard: React.FC<ProfitAllocationCardProps> = ({
   netProfit,
+  companyRetainedPct = 40,
   onExpand,
 }) => {
+  const foundersPct = Math.max(0, 100 - companyRetainedPct);
+
+  const allocationItems = useMemo(
+    () => [
+      { id: 'distributable', label: 'Founders (4 × 25%)', pct: foundersPct, color: '#0F766E' },
+      { id: 'company', label: 'Company Retained', pct: companyRetainedPct, color: '#2A9D8F' },
+    ],
+    [companyRetainedPct, foundersPct]
+  );
+
   const data = useMemo<RadialAllocationDatum[]>(
     () =>
-      [...PROFIT_ALLOCATION]
+      [...allocationItems]
         .reverse()
         .map((slice) => ({
           id: slice.id,
@@ -23,27 +35,27 @@ export const ProfitAllocationCard: React.FC<ProfitAllocationCardProps> = ({
           amount: Math.round((netProfit * slice.pct) / 100),
           fill: slice.color,
         })),
-    [netProfit]
+    [allocationItems, netProfit]
   );
 
   const legendItems = useMemo(
     () =>
-      PROFIT_ALLOCATION.map((slice) => ({
+      allocationItems.map((slice) => ({
         ...slice,
         amount: Math.round((netProfit * slice.pct) / 100),
       })),
-    [netProfit]
+    [allocationItems, netProfit]
   );
 
   return (
-    <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
+    <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
       <div className="flex items-center justify-between gap-2 mb-2">
         <div>
           <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#111e22] dark:text-white">
             Profit allocation
           </h2>
           <p className="text-[12px] text-[#5e7379] dark:text-[#9cb2b7] mt-0.5">
-            Share across distribution, reserve & costs
+            {foundersPct}% founders · {companyRetainedPct}% company retained
           </p>
         </div>
         <button

@@ -85,7 +85,7 @@ export const INITIAL_CLIENTS: ClientRecord[] = [
     ],
     communications: [
       { id: 'c1', date: '2026-12-20', channel: 'Meeting', summary: 'Q4 architecture review & FY27 automation roadmap.', by: 'Rahul Balaskandan' },
-      { id: 'c2', date: '2026-12-16', channel: 'Email', summary: 'Confirmed receipt of RTGS settlement for INV-2042.', by: 'Ananya Rao' },
+      { id: 'c2', date: '2026-12-16', channel: 'Email', summary: 'Confirmed receipt of RTGS settlement for INV-2042.', by: 'John Jusvin' },
     ],
   },
   {
@@ -99,7 +99,7 @@ export const INITIAL_CLIENTS: ClientRecord[] = [
     contactRole: 'Chief Operating Officer',
     contactEmail: 'priya@aetherretail.in',
     contactPhone: '+91 98450 88210',
-    accountManager: 'Ananya Rao',
+    accountManager: 'Ronnie A Jeffrey',
     status: 'Active',
     activeServices: ['AI Support Agent & RAG', 'Shopify Webhook Sync', 'MLOps Monitoring'],
     contractStart: '2026-04-01',
@@ -120,8 +120,8 @@ export const INITIAL_CLIENTS: ClientRecord[] = [
       { id: 'd5', title: 'GST Registration Certificate', type: 'Tax / GST', updated: '2026-04-02', size: '310 KB' },
     ],
     communications: [
-      { id: 'c3', date: '2026-12-23', channel: 'WhatsApp', summary: 'Shared first tranche NEFT receipt; eval review call booked.', by: 'Ananya Rao' },
-      { id: 'c4', date: '2026-12-14', channel: 'Meeting', summary: 'Delivered agent handoff demo #2 for support leads.', by: 'Meera Iyer' },
+      { id: 'c3', date: '2026-12-23', channel: 'WhatsApp', summary: 'Shared first tranche NEFT receipt; eval review call booked.', by: 'Ronnie A Jeffrey' },
+      { id: 'c4', date: '2026-12-14', channel: 'Meeting', summary: 'Delivered agent handoff demo #2 for support leads.', by: 'Ashwath' },
     ],
   },
   {
@@ -135,7 +135,7 @@ export const INITIAL_CLIENTS: ClientRecord[] = [
     contactRole: 'Head of Operations',
     contactEmail: 'karthik@northstarlogistics.in',
     contactPhone: '+91 99001 77431',
-    accountManager: 'Vikram Menon',
+    accountManager: 'John Jusvin',
     status: 'At Risk',
     activeServices: ['Autonomous Dispatch API', 'Data Pipeline Support'],
     contractStart: '2026-02-15',
@@ -146,7 +146,7 @@ export const INITIAL_CLIENTS: ClientRecord[] = [
     outstandingBalance: 245000,
     totalRevenueYtd: 940000,
     deliveryCostYtd: 645000,
-    internalNotes: 'INV-2041 is overdue by 4 days. Applied ₹12k API downtime SLA credit note CN-0015.',
+    internalNotes: 'INV-2041 is overdue by 4 days. Follow up scheduled with accounts team.',
     invoices: [
       { number: 'INV-2041', date: '2026-11-21', amount: 245000, status: 'Overdue' },
       { number: 'INV-2019', date: '2026-10-15', amount: 159300, status: 'Paid' },
@@ -156,7 +156,7 @@ export const INITIAL_CLIENTS: ClientRecord[] = [
       { id: 'd7', title: 'Dispatch API Phase 2 Addendum', type: 'SOW', updated: '2026-08-19', size: '780 KB' },
     ],
     communications: [
-      { id: 'c5', date: '2026-12-22', channel: 'Call', summary: 'Follow-up on INV-2041; AP confirmed payout window Dec 30.', by: 'Vikram Menon' },
+      { id: 'c5', date: '2026-12-22', channel: 'Call', summary: 'Follow-up on INV-2041; AP confirmed payout window Dec 30.', by: 'John Jusvin' },
     ],
   },
   {
@@ -204,7 +204,7 @@ export const INITIAL_CLIENTS: ClientRecord[] = [
     contactRole: 'Head of Labs',
     contactEmail: 'vivek@heliosbiotech.in',
     contactPhone: '+91 98660 22914',
-    accountManager: 'Meera Iyer',
+    accountManager: 'Ashwath',
     status: 'Onboarding',
     activeServices: ['Lab Telemetry API', 'Automated Data Ops SLA'],
     contractStart: '2026-10-01',
@@ -224,7 +224,7 @@ export const INITIAL_CLIENTS: ClientRecord[] = [
       { id: 'd10', title: 'Confidentiality & Data NDA', type: 'NDA', updated: '2026-09-20', size: '480 KB' },
     ],
     communications: [
-      { id: 'c7', date: '2026-12-19', channel: 'Email', summary: 'Thanked team for rapid settlement of INV-2049.', by: 'Meera Iyer' },
+      { id: 'c7', date: '2026-12-19', channel: 'Email', summary: 'Thanked team for rapid settlement of INV-2049.', by: 'Ashwath' },
     ],
   },
 ];

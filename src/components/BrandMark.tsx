@@ -42,6 +42,33 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
   </span>
 );
 
+interface BrandWordmarkProps {
+  className?: string;
+}
+
+/**
+ * ReditusLabs high-resolution transparent full lockup (mark + wordmark).
+ * Derived from the uploaded brand artwork with clean alpha extraction at 4x resolution.
+ */
+export const BrandWordmark: React.FC<BrandWordmarkProps> = ({
+  className = 'h-10 w-auto',
+}) => (
+  <span className="relative inline-flex items-center shrink-0 select-none">
+    <img
+      src="/assets/reditus-wordmark-dark.png"
+      alt="ReditusLabs"
+      referrerPolicy="no-referrer"
+      className={`object-contain dark:hidden ${className}`}
+    />
+    <img
+      src="/assets/reditus-wordmark-light.png"
+      alt="ReditusLabs"
+      referrerPolicy="no-referrer"
+      className={`object-contain hidden dark:block ${className}`}
+    />
+  </span>
+);
+
 export const UserAvatar: React.FC<{ onClick?: () => void }> = ({ onClick }) => (
   <button
     type="button"

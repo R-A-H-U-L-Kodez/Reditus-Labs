@@ -12,10 +12,12 @@ import {
 
 interface BusinessOperationsRowProps {
   distributableProfit: number;
+  poolPct?: number;
 }
 
 export const BusinessOperationsRow: React.FC<BusinessOperationsRowProps> = ({
   distributableProfit,
+  poolPct = 60,
 }) => {
   const [ledgerTab, setLedgerTab] = useState<'invoices' | 'reminders'>('invoices');
   const [reminders, setReminders] = useState<PaymentReminder[]>(INITIAL_REMINDERS);
@@ -31,7 +33,7 @@ export const BusinessOperationsRow: React.FC<BusinessOperationsRowProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-5 xl:gap-6 items-stretch">
       {/* Card 1: Outstanding invoices & Upcoming payments / reminders */}
-      <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
+      <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
         <div>
           <div className="flex items-center justify-between gap-2 mb-4">
             <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111e22] dark:text-white truncate">
@@ -148,7 +150,7 @@ export const BusinessOperationsRow: React.FC<BusinessOperationsRowProps> = ({
       </section>
 
       {/* Card 2: Sales pipeline summary */}
-      <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
+      <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
         <div>
           <div className="flex items-baseline justify-between gap-2 mb-4">
             <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111e22] dark:text-white">
@@ -191,14 +193,14 @@ export const BusinessOperationsRow: React.FC<BusinessOperationsRowProps> = ({
       </section>
 
       {/* Card 3: Partner profit distribution */}
-      <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
+      <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
         <div>
           <div className="flex items-baseline justify-between gap-2 mb-4">
             <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111e22] dark:text-white">
               Partner distribution
             </h2>
             <span className="text-[12px] font-medium text-[#5e7379] dark:text-[#9cb2b7] tabular-nums">
-              54% pool
+              {poolPct}% pool
             </span>
           </div>
 

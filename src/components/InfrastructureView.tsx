@@ -7,11 +7,12 @@ import {
   InfraItem,
 } from '../data/infraData';
 import { formatCurrency } from '../data/financeData';
+import { ThemedSelect } from './ThemedSelect';
 
 type InfraTab = 'inventory' | 'calendar' | 'unused';
 
 const SUB_TABS: { id: InfraTab; label: string }[] = [
-  { id: 'inventory', label: 'All Infrastructure' },
+  { id: 'inventory', label: 'All Services' },
   { id: 'calendar', label: 'Renewal Calendar' },
   { id: 'unused', label: 'Unused & Review' },
 ];
@@ -24,9 +25,23 @@ const CATEGORIES: InfraCategory[] = [
   'Domain & SSL',
 ];
 
-export const InfrastructureView: React.FC = () => {
+interface InfrastructureViewProps {
+  items?: InfraItem[];
+  onUpdateItems?: (items: InfraItem[]) => void;
+}
+
+export const InfrastructureView: React.FC<InfrastructureViewProps> = ({
+  items: externalItems,
+  onUpdateItems,
+}) => {
   const [subTab, setSubTab] = useState<InfraTab>('inventory');
-  const [items, setItems] = useState<InfraItem[]>(INITIAL_INFRA_ITEMS);
+  const [localItems, setLocalItems] = useState<InfraItem[]>(INITIAL_INFRA_ITEMS);
+  const items = externalItems ?? localItems;
+  const setItems = (updater: InfraItem[] | ((prev: InfraItem[]) => InfraItem[])) => {
+    const next = typeof updater === 'function' ? updater(items) : updater;
+    if (onUpdateItems) onUpdateItems(next);
+    else setLocalItems(next);
+  };
   const [catFilter, setCatFilter] = useState<'All' | InfraCategory>('All');
   const [addOpen, setAddOpen] = useState(false);
 
@@ -47,8 +62,12 @@ export const InfrastructureView: React.FC = () => {
   }, [items]);
 
   const filtered = useMemo(() => {
-    if (catFilter === 'All') return items;
-    return items.filter((i) => i.category === catFilter);
+    const list = catFilter === 'All' ? items : items.filter((i) => i.category === catFilter);
+    return [...list].sort((a, b) => {
+      if (a.status === 'Cancelled' && b.status !== 'Cancelled') return 1;
+      if (a.status !== 'Cancelled' && b.status === 'Cancelled') return -1;
+      return b.monthlyCost - a.monthlyCost;
+    });
   }, [items, catFilter]);
 
   const handleToggleCancel = (id: string) => {
@@ -91,12 +110,23 @@ export const InfrastructureView: React.FC = () => {
     setNRecov('0');
   };
 
-  const byRenewal = [...items].sort((a, b) => a.renewalDate.localeCompare(b.renewalDate));
-  const unusedList = items.filter((i) => i.unused);
+  const byRenewal = useMemo(
+    () =>
+      [...items].sort((a, b) => {
+        if (a.status === 'Cancelled' && b.status !== 'Cancelled') return 1;
+        if (a.status !== 'Cancelled' && b.status === 'Cancelled') return -1;
+        return a.renewalDate.localeCompare(b.renewalDate);
+      }),
+    [items]
+  );
+  const unusedList = useMemo(
+    () => items.filter((i) => i.unused && i.status !== 'Cancelled'),
+    [items]
+  );
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="glass-surface rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+      <section className="glass-panel rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
         <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
           <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">Monthly recurring infra</span>
           <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tabular-nums text-[#111e22] dark:text-white mt-2">
@@ -124,7 +154,7 @@ export const InfrastructureView: React.FC = () => {
         </div>
       </section>
 
-      <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
+      <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
           <div className="overflow-x-auto reditus-scroll">
             <div className="inline-flex items-center gap-1 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06]">
@@ -147,7 +177,7 @@ export const InfrastructureView: React.FC = () => {
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#0F766E] text-white text-[13px] font-semibold cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             Add Subscription
@@ -172,7 +202,7 @@ export const InfrastructureView: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto reditus-scroll">
+            <div className="glass-inner rounded-[20px] p-5 overflow-x-auto reditus-scroll">
               <table className="w-full text-left border-collapse min-w-[820px]">
                 <thead>
                   <tr className="border-b border-black/[0.07] dark:border-white/[0.08] text-[12px] text-[#60757b]">
@@ -186,7 +216,21 @@ export const InfrastructureView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[13px]">
-                  {filtered.map((item) => (
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-[#5e7379] dark:text-[#9cb2b7]">
+                        No services in this category.{' '}
+                        <button
+                          type="button"
+                          onClick={() => setCatFilter('All')}
+                          className="font-semibold text-[#0F766E] dark:text-[#45D1C2] hover:underline cursor-pointer"
+                        >
+                          Show all
+                        </button>
+                      </td>
+                    </tr>
+                  ) : (
+                  filtered.map((item) => (
                     <tr key={item.id} className={item.status === 'Cancelled' ? 'opacity-55' : ''}>
                       <td className="py-3.5 pr-3">
                         <div className="font-semibold text-[#111e22] dark:text-white">{item.name}</div>
@@ -232,7 +276,7 @@ export const InfrastructureView: React.FC = () => {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                  )))}
                 </tbody>
               </table>
             </div>
@@ -242,7 +286,7 @@ export const InfrastructureView: React.FC = () => {
         {subTab === 'calendar' && (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {byRenewal.map((item) => (
-              <div key={item.id} className="glass-subcard rounded-[20px] p-4 flex items-center justify-between gap-3">
+              <div key={item.id} className="glass-inner rounded-[20px] p-4 flex items-center justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-[#0F766E]/12 text-[#0F766E] dark:text-[#7ccfd5] flex items-center justify-center shrink-0">
                     <Calendar className="w-4 h-4" />
@@ -261,28 +305,39 @@ export const InfrastructureView: React.FC = () => {
         )}
 
         {subTab === 'unused' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {unusedList.map((item) => (
-              <div key={item.id} className="glass-subcard rounded-[20px] p-5 flex items-center justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="font-semibold text-[#111e22] dark:text-white">{item.name}</h4>
-                    <p className="text-[12.5px] text-[#5e7379] dark:text-[#9cb2b7]">
-                      Only {item.seatsUsed} of {item.seatsTotal} seats active · {formatCurrency(item.monthlyCost, 0)}/mo
-                    </p>
+          unusedList.length === 0 ? (
+            <div className="glass-inner rounded-[20px] p-10 text-center">
+              <p className="text-[14px] font-semibold text-[#111e22] dark:text-white">
+                No unused tools flagged
+              </p>
+              <p className="text-[12.5px] text-[#5e7379] dark:text-[#9cb2b7] mt-1">
+                All active cloud and SaaS subscriptions are in use.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {unusedList.map((item) => (
+                <div key={item.id} className="glass-inner rounded-[20px] p-5 flex items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="w-5 h-5 text-[#B45309] dark:text-[#F6B95E] shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="font-semibold text-[#111e22] dark:text-white">{item.name}</h4>
+                      <p className="text-[12.5px] text-[#5e7379] dark:text-[#9cb2b7]">
+                        Only {item.seatsUsed} of {item.seatsTotal} seats active · {formatCurrency(item.monthlyCost, 0)}/mo
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCancel(item.id)}
+                    className="px-3 py-1.5 rounded-xl bg-[#B45309] text-white text-[12px] font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    {item.status === 'Cancelled' ? 'Restore' : 'Cancel'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleToggleCancel(item.id)}
-                  className="px-3 py-1.5 rounded-xl bg-[#B45309] text-white text-[12px] font-semibold cursor-pointer whitespace-nowrap"
-                >
-                  {item.status === 'Cancelled' ? 'Restore' : 'Cancel'}
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )
         )}
       </section>
 
@@ -296,16 +351,20 @@ export const InfrastructureView: React.FC = () => {
             <input type="text" required value={nName} onChange={(e) => setNName(e.target.value)} placeholder="Tool or service name" className="h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white" />
             <div className="grid grid-cols-2 gap-2.5">
               <input type="text" value={nProvider} onChange={(e) => setNProvider(e.target.value)} placeholder="Provider" className="h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white" />
-              <select value={nCat} onChange={(e) => setNCat(e.target.value as InfraCategory)} className="h-9 px-2.5 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[12.5px] text-[#111e22] dark:text-white">
-                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+              <ThemedSelect<InfraCategory>
+                value={nCat}
+                onChange={setNCat}
+                ariaLabel="Infrastructure category"
+                triggerClassName="rounded-lg text-[12.5px]"
+                options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <input type="number" required min={1} value={nCost} onChange={(e) => setNCost(e.target.value)} placeholder="Monthly cost (₹)" className="h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] tabular-nums text-[#111e22] dark:text-white" />
               <input type="number" min={0} max={100} value={nRecov} onChange={(e) => setNRecov(e.target.value)} placeholder="Recoverable %" className="h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] tabular-nums text-[#111e22] dark:text-white" />
             </div>
             <input type="text" value={nClient} onChange={(e) => setNClient(e.target.value)} placeholder="Allocated client (optional)" className="h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white" />
-            <button type="submit" className="h-10 rounded-xl bg-[#0F766E] text-white text-[13px] font-semibold cursor-pointer">Save</button>
+            <button type="submit" className="h-10 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer">Save</button>
           </form>
         </div>
       )}

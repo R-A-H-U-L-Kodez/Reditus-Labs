@@ -23,7 +23,7 @@ export const InvoicePdfModal: React.FC<InvoicePdfModalProps> = ({ invoice, onClo
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto reditus-scroll rounded-[24px] bg-white shadow-2xl border border-black/5 overflow-hidden"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden reditus-scroll rounded-[24px] bg-white shadow-2xl border border-black/5"
       >
         {/* Top Modal Controls (hidden on print) */}
         <div className="flex items-center justify-between px-6 py-3.5 bg-[#f4f7f7] border-b border-black/[0.06] print:hidden">
@@ -34,7 +34,7 @@ export const InvoicePdfModal: React.FC<InvoicePdfModalProps> = ({ invoice, onClo
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0c605a] text-white text-[12.5px] font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[12.5px] font-medium cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               Print / Save PDF

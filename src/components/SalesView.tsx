@@ -23,15 +23,17 @@ import {
   SALES_REPS,
 } from '../data/crmData';
 import { formatCurrency, formatCompactINR } from '../data/financeData';
+import { ThemedSelect } from './ThemedSelect';
+import { loadLocalState, saveLocalSlice } from '../lib/localStore';
 
 type SalesTab = 'pipeline' | 'list' | 'forecast' | 'lost' | 'analytics';
 
 const SUB_TABS: { id: SalesTab; label: string }[] = [
-  { id: 'pipeline', label: 'Kanban Pipeline' },
-  { id: 'list', label: 'Leads & Proposals' },
-  { id: 'forecast', label: 'Forecasting' },
-  { id: 'lost', label: 'Lost Deal Analysis' },
-  { id: 'analytics', label: 'Performance' },
+  { id: 'pipeline', label: 'Board' },
+  { id: 'list', label: 'Deals' },
+  { id: 'forecast', label: 'Deal Outlook' },
+  { id: 'lost', label: 'Lost Deals' },
+  { id: 'analytics', label: 'Win Rates' },
 ];
 
 interface SalesViewProps {
@@ -40,7 +42,16 @@ interface SalesViewProps {
 
 export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
   const [subTab, setSubTab] = useState<SalesTab>('pipeline');
-  const [deals, setDeals] = useState<DealItem[]>(INITIAL_DEALS);
+  const [deals, setDealsState] = useState<DealItem[]>(() =>
+    loadLocalState('crmDeals', INITIAL_DEALS)
+  );
+  const setDeals = (updater: DealItem[] | ((prev: DealItem[]) => DealItem[])) => {
+    setDealsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveLocalSlice('crmDeals', next);
+      return next;
+    });
+  };
   const [query, setQuery] = useState('');
   const [repFilter, setRepFilter] = useState<string>('All');
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -123,7 +134,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
       prev.map((d) => (d.id === deal.id ? { ...d, convertedClientId: `cl-conv-${Date.now()}` } : d))
     );
     onConvertToClient?.(deal);
-    showNotice(`${deal.company} converted to an active client in Client Management.`);
+    showNotice(`${deal.company} converted to an active client in Clients.`);
   };
 
   const handleAddActivity = (e: React.FormEvent) => {
@@ -176,7 +187,10 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
     );
   };
 
-  const lostDeals = deals.filter((d) => d.stage === 'Lost');
+  const lostDeals = useMemo(
+    () => filteredDeals.filter((d) => d.stage === 'Lost'),
+    [filteredDeals]
+  );
   const lostByReason = useMemo(() => {
     const map: Record<string, { count: number; value: number }> = {};
     for (const d of lostDeals) {
@@ -200,7 +214,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
         count: rDeals.length,
         wonCount: won.length,
       };
-    });
+    }).sort((a, b) => b.wonValue - a.wonValue || b.openValue - a.openValue);
   }, [deals]);
 
   const sourceBreakdown = useMemo(() => {
@@ -211,7 +225,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
         count: sDeals.length,
         value: sDeals.reduce((s, d) => s + d.value, 0),
       };
-    });
+    }).sort((a, b) => b.value - a.value);
   }, [deals]);
 
   return (
@@ -232,7 +246,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
       )}
 
       {/* KPI Strip */}
-      <section className="glass-surface rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+      <section className="glass-panel rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
         <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
           <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">Active pipeline</span>
           <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tracking-[-0.03em] text-[#111e22] dark:text-white tabular-nums mt-2">
@@ -263,7 +277,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
       </section>
 
       {/* Main Workspace */}
-      <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
+      <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
           <div className="overflow-x-auto reditus-scroll">
             <div className="inline-flex items-center gap-1 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06]">
@@ -285,21 +299,22 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <select
-              value={repFilter}
-              aria-label="Filter by sales representative"
-              onChange={(e) => setRepFilter(e.target.value)}
-              className="h-9 px-3 rounded-xl bg-white/80 dark:bg-white/10 border border-black/[0.08] dark:border-white/15 text-[12.5px] font-medium text-[#111e22] dark:text-white"
-            >
-              <option value="All" className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">All reps</option>
-              {SALES_REPS.map((r) => (
-                <option key={r} value={r} className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">{r}</option>
-              ))}
-            </select>
+            <div className="min-w-[168px]">
+              <ThemedSelect
+                value={repFilter}
+                onChange={setRepFilter}
+                ariaLabel="Filter by sales representative"
+                triggerClassName="text-[12.5px]"
+                options={[
+                  { value: 'All', label: 'All reps' },
+                  ...SALES_REPS.map((r) => ({ value: r, label: r })),
+                ]}
+              />
+            </div>
             <button
               type="button"
               onClick={() => setNewDealOpen(true)}
-              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               Add Lead
@@ -423,7 +438,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
                 className="w-full h-9 pl-9 pr-3 rounded-xl bg-white/80 dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/10 text-[13px] text-[#111e22] dark:text-white"
               />
             </div>
-            <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto reditus-scroll">
+            <div className="glass-inner rounded-[20px] p-5 overflow-x-auto reditus-scroll">
               <table className="w-full text-left border-collapse min-w-[820px]">
                 <thead>
                   <tr className="border-b border-black/[0.07] dark:border-white/[0.08] text-[12px] font-medium text-[#60757b] dark:text-[#9ab0b5]">
@@ -436,7 +451,24 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[13px]">
-                  {filteredDeals.map((d) => (
+                  {filteredDeals.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-10 text-center text-[#5e7379] dark:text-[#9cb2b7]">
+                        <p>No deals match your filters.</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuery('');
+                            setRepFilter('All');
+                          }}
+                          className="mt-2 font-semibold text-[#0F766E] dark:text-[#45D1C2] hover:underline cursor-pointer"
+                        >
+                          Reset filters
+                        </button>
+                      </td>
+                    </tr>
+                  ) : (
+                  filteredDeals.map((d) => (
                     <tr
                       key={d.id}
                       onClick={() => setSelectedDealId(d.id)}
@@ -472,7 +504,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
                             onClick={() => toggleFollowUp(d.id)}
                             className={`inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer ${
                               d.followUpDone
-                                ? 'text-[#0F766E] line-through opacity-75'
+                                ? 'text-[#0F766E] dark:text-[#45D1C2] line-through opacity-75'
                                 : 'text-[#0F766E] dark:text-[#7ccfd5]'
                             }`}
                           >
@@ -487,7 +519,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
                         {formatCurrency(d.value, 0)}
                       </td>
                     </tr>
-                  ))}
+                  )))}
                 </tbody>
               </table>
             </div>
@@ -497,7 +529,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
         {/* Sub-tab 3: Sales Forecasting */}
         {subTab === 'forecast' && (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-            <div className="lg:col-span-3 glass-subcard rounded-[20px] p-5 flex flex-col gap-4">
+            <div className="lg:col-span-3 glass-inner rounded-[20px] p-5 flex flex-col gap-4">
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-[#0F766E] dark:text-[#7ccfd5]" />
                 <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
@@ -538,7 +570,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
                 })}
               </div>
             </div>
-            <div className="lg:col-span-2 glass-subcard rounded-[20px] p-5 flex flex-col gap-3 justify-center">
+            <div className="lg:col-span-2 glass-inner rounded-[20px] p-5 flex flex-col gap-3 justify-center">
               <span className="text-[12.5px] text-[#5e7379] dark:text-[#9cb2b7]">
                 90-Day Expected Revenue (Won + Weighted)
               </span>
@@ -556,49 +588,61 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
         {/* Sub-tab 4: Lost Deal Analysis */}
         {subTab === 'lost' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="glass-subcard rounded-[20px] p-5 flex flex-col gap-4">
+            <div className="glass-inner rounded-[20px] p-5 flex flex-col gap-4">
               <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white">
                 Lost revenue by reason
               </h3>
               <div className="flex flex-col gap-3">
-                {lostByReason.map(([reason, info]) => {
-                  const totalLost = lostDeals.reduce((s, d) => s + d.value, 0) || 1;
-                  const pct = (info.value / totalLost) * 100;
-                  return (
-                    <div key={reason} className="flex flex-col gap-1">
-                      <div className="flex justify-between text-[13px]">
-                        <span className="font-medium text-[#111e22] dark:text-white">
-                          {reason} <span className="text-[#6d8288]">({info.count})</span>
-                        </span>
-                        <span className="tabular-nums font-semibold text-[#B45309] dark:text-[#F6B95E]">
-                          {formatCurrency(info.value, 0)}
-                        </span>
+                {lostByReason.length === 0 ? (
+                  <p className="py-6 text-center text-[13px] text-[#5e7379] dark:text-[#9cb2b7]">
+                    No lost deals match your current filter.
+                  </p>
+                ) : (
+                  lostByReason.map(([reason, info]) => {
+                    const totalLost = lostDeals.reduce((s, d) => s + d.value, 0) || 1;
+                    const pct = (info.value / totalLost) * 100;
+                    return (
+                      <div key={reason} className="flex flex-col gap-1">
+                        <div className="flex justify-between text-[13px]">
+                          <span className="font-medium text-[#111e22] dark:text-white">
+                            {reason} <span className="text-[#6d8288]">({info.count})</span>
+                          </span>
+                          <span className="tabular-nums font-semibold text-[#B45309] dark:text-[#F6B95E]">
+                            {formatCurrency(info.value, 0)}
+                          </span>
+                        </div>
+                        <div className="h-2.5 rounded-full bg-black/[0.05] dark:bg-white/10 overflow-hidden">
+                          <div className="h-full rounded-full bg-[#D97706]" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
-                      <div className="h-2.5 rounded-full bg-black/[0.05] dark:bg-white/10 overflow-hidden">
-                        <div className="h-full rounded-full bg-[#D97706]" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
             </div>
-            <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto">
+            <div className="glass-inner rounded-[20px] p-5 overflow-x-auto">
               <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white mb-3">
                 Lost deals log
               </h3>
               <div className="divide-y divide-black/[0.05] dark:divide-white/[0.07]">
-                {lostDeals.map((d) => (
-                  <div key={d.id} className="py-3 flex items-start justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-[#111e22] dark:text-white">{d.company}</div>
-                      <div className="text-[12px] text-[#B45309] dark:text-[#F6B95E]">{d.lostReason}</div>
-                      <div className="text-[11.5px] text-[#5e7379] dark:text-[#9cb2b7]">{d.notes}</div>
+                {lostDeals.length === 0 ? (
+                  <p className="py-6 text-center text-[13px] text-[#5e7379] dark:text-[#9cb2b7]">
+                    No lost deals recorded for this filter.
+                  </p>
+                ) : (
+                  lostDeals.map((d) => (
+                    <div key={d.id} className="py-3 flex items-start justify-between gap-3">
+                      <div>
+                        <div className="font-semibold text-[#111e22] dark:text-white">{d.company}</div>
+                        <div className="text-[12px] text-[#B45309] dark:text-[#F6B95E]">{d.lostReason}</div>
+                        <div className="text-[11.5px] text-[#5e7379] dark:text-[#9cb2b7]">{d.notes}</div>
+                      </div>
+                      <span className="tabular-nums font-semibold text-[#111e22] dark:text-white shrink-0">
+                        {formatCurrency(d.value, 0)}
+                      </span>
                     </div>
-                    <span className="tabular-nums font-semibold text-[#111e22] dark:text-white shrink-0">
-                      {formatCurrency(d.value, 0)}
-                    </span>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>
@@ -607,7 +651,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
         {/* Sub-tab 5: Sales Performance Analytics */}
         {subTab === 'analytics' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="glass-subcard rounded-[20px] p-5 overflow-x-auto">
+            <div className="glass-inner rounded-[20px] p-5 overflow-x-auto">
               <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white mb-3">
                 Representative leaderboard
               </h3>
@@ -639,7 +683,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
               </table>
             </div>
 
-            <div className="glass-subcard rounded-[20px] p-5">
+            <div className="glass-inner rounded-[20px] p-5">
               <h3 className="text-[16px] font-semibold text-[#111e22] dark:text-white mb-3">
                 Lead source breakdown
               </h3>
@@ -707,18 +751,16 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
               </div>
               <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.05] p-3">
                 <div className="text-[#6d8288]">Stage</div>
-                <select
+                <ThemedSelect<DealStage>
                   value={selectedDeal.stage}
-                  aria-label="Update deal stage"
-                  onChange={(e) => moveDealStage(selectedDeal.id, e.target.value as DealStage)}
-                  className="mt-0.5 w-full bg-transparent font-semibold text-[#111e22] dark:text-white focus:outline-none"
-                >
-                  {['New', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'].map((st) => (
-                    <option key={st} value={st} className="bg-white text-[#171B1E] dark:bg-[#1a2428] dark:text-white">
-                      {st}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(next) => moveDealStage(selectedDeal.id, next)}
+                  ariaLabel="Update deal stage"
+                  variant="ghost"
+                  className="mt-0.5"
+                  options={(['New', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'] as DealStage[]).map(
+                    (st) => ({ value: st, label: st })
+                  )}
+                />
               </div>
               <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.05] p-3">
                 <div className="text-[#6d8288]">Win probability</div>
@@ -736,16 +778,20 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
                 Meeting & communication history
               </div>
               <form onSubmit={handleAddActivity} className="flex flex-col sm:flex-row gap-2">
-                <select
-                  value={activityType}
-                  onChange={(e) => setActivityType(e.target.value as typeof activityType)}
-                  className="h-9 px-2.5 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[12.5px] text-[#111e22] dark:text-white"
-                >
-                  <option value="Call">Call</option>
-                  <option value="Meeting">Meeting</option>
-                  <option value="Email">Email</option>
-                  <option value="Proposal">Proposal</option>
-                </select>
+                <div className="sm:w-[132px] shrink-0">
+                  <ThemedSelect<typeof activityType>
+                    value={activityType}
+                    onChange={setActivityType}
+                    ariaLabel="Activity type"
+                    triggerClassName="rounded-lg text-[12.5px]"
+                    options={[
+                      { value: 'Call', label: 'Call' },
+                      { value: 'Meeting', label: 'Meeting' },
+                      { value: 'Email', label: 'Email' },
+                      { value: 'Proposal', label: 'Proposal' },
+                    ]}
+                  />
+                </div>
                 <input
                   type="text"
                   value={activitySummary}
@@ -755,7 +801,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
                 />
                 <button
                   type="submit"
-                  className="h-9 px-4 rounded-lg bg-[#0F766E] text-white text-[12.5px] font-semibold cursor-pointer"
+                  className="h-9 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[12.5px] font-medium cursor-pointer"
                 >
                   Log
                 </button>
@@ -831,24 +877,24 @@ export const SalesView: React.FC<SalesViewProps> = ({ onConvertToClient }) => {
               className="h-9 px-3 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] tabular-nums text-[#111e22] dark:text-white"
             />
             <div className="grid grid-cols-2 gap-2.5">
-              <select
+              <ThemedSelect<LeadSource>
                 value={ndSource}
-                onChange={(e) => setNdSource(e.target.value as LeadSource)}
-                className="h-9 px-2.5 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white"
-              >
-                {LEAD_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-              <select
+                onChange={setNdSource}
+                ariaLabel="Lead source"
+                triggerClassName="rounded-lg"
+                options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
+              />
+              <ThemedSelect
                 value={ndRep}
-                onChange={(e) => setNdRep(e.target.value)}
-                className="h-9 px-2.5 rounded-lg bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white"
-              >
-                {SALES_REPS.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
+                onChange={setNdRep}
+                ariaLabel="Assigned sales rep"
+                triggerClassName="rounded-lg"
+                options={SALES_REPS.map((r) => ({ value: r, label: r }))}
+              />
             </div>
             <button
               type="submit"
-              className="h-10 rounded-xl bg-[#0F766E] hover:bg-[#0c605a] text-white text-[13px] font-semibold cursor-pointer"
+              className="h-10 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer"
             >
               Create Lead
             </button>

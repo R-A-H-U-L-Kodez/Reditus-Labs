@@ -45,7 +45,7 @@ export const PIPELINE_STAGES: {
   { id: 'Won', label: 'Won', barColor: '#247f86', defaultProb: 100 },
 ];
 
-export const SALES_REPS = ['Rahul Balaskandan', 'Ananya Rao', 'Vikram Menon', 'Meera Iyer'];
+export const SALES_REPS = ['Rahul Balaskandan', 'Ronnie A Jeffrey', 'John Jusvin', 'Ashwath'];
 
 export const LEAD_SOURCES: LeadSource[] = ['Inbound', 'Referral', 'Outbound', 'Partner', 'LinkedIn'];
 
@@ -59,12 +59,12 @@ export const INITIAL_DEALS: DealItem[] = [
     probability: 20,
     stage: 'New',
     source: 'Inbound',
-    rep: 'Ananya Rao',
+    rep: 'John Jusvin',
     nextFollowUp: '2026-12-27',
     proposalStatus: 'Not sent',
     notes: 'Interested in AI SDR lead-qualification agent & automated HubSpot workflows.',
     activities: [
-      { id: 'a1', date: '2026-12-23', type: 'Email', summary: 'Sent AI automation case deck and booked discovery call.', by: 'Ananya Rao' },
+      { id: 'a1', date: '2026-12-23', type: 'Email', summary: 'Sent AI automation case deck and booked discovery call.', by: 'John Jusvin' },
     ],
   },
   {
@@ -76,12 +76,12 @@ export const INITIAL_DEALS: DealItem[] = [
     probability: 25,
     stage: 'New',
     source: 'LinkedIn',
-    rep: 'Vikram Menon',
+    rep: 'Ronnie A Jeffrey',
     nextFollowUp: '2026-12-28',
     proposalStatus: 'Not sent',
     notes: '28-person agency seeking WhatsApp AI booking bot & CRM webhook automation.',
     activities: [
-      { id: 'a2', date: '2026-12-24', type: 'Call', summary: 'Initial 15-min technical scoping call completed.', by: 'Vikram Menon' },
+      { id: 'a2', date: '2026-12-24', type: 'Call', summary: 'Initial 15-min technical scoping call completed.', by: 'Ronnie A Jeffrey' },
     ],
   },
   {
@@ -111,14 +111,14 @@ export const INITIAL_DEALS: DealItem[] = [
     probability: 70,
     stage: 'Proposal',
     source: 'Partner',
-    rep: 'Ananya Rao',
+    rep: 'Ronnie A Jeffrey',
     nextFollowUp: '2026-12-29',
     proposalStatus: 'Sent',
     proposalAmount: 580000,
     notes: 'Formal Q1 multi-agent implementation proposal delivered with tiered SLA pricing.',
     activities: [
-      { id: 'a5', date: '2026-12-17', type: 'Proposal', summary: 'Sent ₹5.8L AI workflow build & support proposal.', by: 'Ananya Rao' },
-      { id: 'a6', date: '2026-12-21', type: 'Call', summary: 'Addressed questions on sprint milestones & evals.', by: 'Ananya Rao' },
+      { id: 'a5', date: '2026-12-17', type: 'Proposal', summary: 'Sent ₹5.8L AI workflow build & support proposal.', by: 'Ronnie A Jeffrey' },
+      { id: 'a6', date: '2026-12-21', type: 'Call', summary: 'Addressed questions on sprint milestones & evals.', by: 'Ronnie A Jeffrey' },
     ],
   },
   {
@@ -148,13 +148,13 @@ export const INITIAL_DEALS: DealItem[] = [
     probability: 100,
     stage: 'Won',
     source: 'Inbound',
-    rep: 'Meera Iyer',
+    rep: 'Ashwath',
     nextFollowUp: '2027-01-03',
     proposalStatus: 'Approved',
     proposalAmount: 390000,
     notes: 'Signed 12-month dedicated engineering & automation retainer. Kickoff first week of Jan.',
     activities: [
-      { id: 'a8', date: '2026-12-23', type: 'Proposal', summary: 'Countersigned agreement received.', by: 'Meera Iyer' },
+      { id: 'a8', date: '2026-12-23', type: 'Proposal', summary: 'Countersigned agreement received.', by: 'Ashwath' },
     ],
   },
   {
@@ -166,14 +166,14 @@ export const INITIAL_DEALS: DealItem[] = [
     probability: 0,
     stage: 'Lost',
     source: 'Outbound',
-    rep: 'Vikram Menon',
+    rep: 'John Jusvin',
     nextFollowUp: '—',
     proposalStatus: 'Sent',
     proposalAmount: 320000,
     lostReason: 'AI budget frozen until FY27',
     notes: 'Revisit in April when next fiscal engineering budget opens.',
     activities: [
-      { id: 'a9', date: '2026-12-11', type: 'Call', summary: 'CTO paused new automation builds for Q4.', by: 'Vikram Menon' },
+      { id: 'a9', date: '2026-12-11', type: 'Call', summary: 'CTO paused new automation builds for Q4.', by: 'John Jusvin' },
     ],
   },
   {
@@ -185,7 +185,7 @@ export const INITIAL_DEALS: DealItem[] = [
     probability: 0,
     stage: 'Lost',
     source: 'Outbound',
-    rep: 'Meera Iyer',
+    rep: 'John Jusvin',
     nextFollowUp: '—',
     proposalStatus: 'Sent',
     proposalAmount: 215000,
@@ -202,7 +202,7 @@ export const INITIAL_DEALS: DealItem[] = [
     probability: 0,
     stage: 'Lost',
     source: 'LinkedIn',
-    rep: 'Ananya Rao',
+    rep: 'Ashwath',
     nextFollowUp: '—',
     proposalStatus: 'Draft',
     lostReason: 'Pricing mismatch',

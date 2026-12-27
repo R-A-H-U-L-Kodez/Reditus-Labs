@@ -1,84 +1,159 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Play, Pause, Plus, Clock, CheckCircle2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import {
-  APPROVAL_STATUS_STYLES,
-  ClientApproval,
-  INITIAL_PROJECTS,
+  Check,
+  CheckCircle2,
+  FilePlus2,
+  Plus,
+  X,
+  Calendar,
+  ReceiptText,
+} from 'lucide-react';
+import {
+  MilestoneStatus,
   PROJECT_STATUS_STYLES,
+  ProjectMilestone,
   ProjectRecord,
 } from '../data/projectsData';
+import { BillingInvoice } from '../data/billingData';
 import { formatCurrency } from '../data/financeData';
+import { ThemedCombobox, ThemedSelect } from './ThemedSelect';
+import { InvoiceEditorModal } from './billing/InvoiceEditorModal';
 
-export const ProjectsView: React.FC = () => {
-  const [projects, setProjects] = useState<ProjectRecord[]>(INITIAL_PROJECTS);
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_PROJECTS[0].id);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState(0);
+const FOUNDERS = [
+  'Rahul Balaskandan',
+  'Ronnie A Jeffrey',
+  'John Jusvin',
+  'Ashwath',
+];
 
-  // Quick add task & expense states
-  const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [newTaskBillable, setNewTaskBillable] = useState(true);
-  const [newExpLabel, setNewExpLabel] = useState('');
-  const [newExpAmt, setNewExpAmt] = useState('');
+const MILESTONE_DOT: Record<MilestoneStatus, string> = {
+  'Not Started': '#6B7280',
+  'In Progress': '#D97706',
+  Completed: '#0F766E',
+};
 
-  useEffect(() => {
-    if (!timerRunning) return;
-    const id = window.setInterval(() => setTimerSeconds((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [timerRunning]);
+interface ProjectsViewProps {
+  projects: ProjectRecord[];
+  clientNames: string[];
+  billingInvoices: BillingInvoice[];
+  onUpdateProjects: React.Dispatch<React.SetStateAction<ProjectRecord[]>>;
+  onSaveInvoice: (invoice: BillingInvoice) => void;
+}
 
-  const project = projects.find((p) => p.id === selectedId) || projects[0];
+function getNextInvoiceNumber(existing: BillingInvoice[]): string {
+  let maxNum = 2049;
+  for (const inv of existing) {
+    const match = inv.number.match(/(\d+)$/);
+    if (match) {
+      const val = parseInt(match[1], 10);
+      if (val > maxNum) maxNum = val;
+    }
+  }
+  return `INV-${maxNum + 1}`;
+}
 
-  const calcStats = (p: ProjectRecord) => {
-    const billableHrs = p.resources.reduce((s, r) => s + r.billableHours, 0);
-    const nonBillableHrs = p.resources.reduce((s, r) => s + r.nonBillableHours, 0);
-    const laborCost = p.resources.reduce(
-      (s, r) => s + (r.billableHours + r.nonBillableHours) * r.hourlyRate,
-      0
-    );
-    const expenseCost = p.expenses.reduce((s, e) => s + e.amount, 0);
-    const totalCost = laborCost + expenseCost;
-    const profit = p.budget - totalCost;
-    const margin = p.budget > 0 ? (profit / p.budget) * 100 : 0;
-    const doneMilestones = p.milestones.filter((m) => m.done).length;
-    return { billableHrs, nonBillableHrs, laborCost, expenseCost, totalCost, profit, margin, doneMilestones };
+export const ProjectsView: React.FC<ProjectsViewProps> = ({
+  projects,
+  clientNames,
+  billingInvoices,
+  onUpdateProjects,
+  onSaveInvoice,
+}) => {
+  const [statusFilter, setStatusFilter] = useState<'All' | ProjectRecord['status']>('All');
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [addingMilestoneFor, setAddingMilestoneFor] = useState<string | null>(null);
+  const [billingTarget, setBillingTarget] = useState<{
+    projectId: string;
+    projectName: string;
+    client: string;
+    milestone: ProjectMilestone;
+  } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Add Project modal state
+  const [pName, setPName] = useState('');
+  const [pClient, setPClient] = useState(clientNames[0] || '');
+  const [pLead, setPLead] = useState(FOUNDERS[0]);
+  const [pBudget, setPBudget] = useState('');
+  const [pEnd, setPEnd] = useState('2027-03-31');
+
+  // Add Milestone inline state
+  const [mTitle, setMTitle] = useState('');
+  const [mDue, setMDue] = useState('2027-01-31');
+  const [mOwner, setMOwner] = useState(FOUNDERS[0]);
+  const [mAmount, setMAmount] = useState('');
+
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice((curr) => (curr === msg ? null : curr)), 3200);
   };
 
-  const portfolio = useMemo(() => {
+  const summary = useMemo(() => {
+    const activeCount = projects.filter((p) => p.status !== 'Completed').length;
+    const allMilestones = projects.flatMap((p) => p.milestones);
+    const doneMilestones = allMilestones.filter((m) => m.done).length;
     const totalBudget = projects.reduce((s, p) => s + p.budget, 0);
-    const totalSpent = projects.reduce((s, p) => s + calcStats(p).totalCost, 0);
-    const totalProfit = totalBudget - totalSpent;
-    const billable = projects.reduce((s, p) => s + calcStats(p).billableHrs, 0);
+    const readyToBill = allMilestones
+      .filter((m) => m.done && !m.invoiceRef && (m.amount || 0) > 0)
+      .reduce((s, m) => s + (m.amount || 0), 0);
+    const readyCount = allMilestones.filter((m) => m.done && !m.invoiceRef).length;
     return {
+      activeCount,
+      doneMilestones,
+      totalMilestones: allMilestones.length,
       totalBudget,
-      totalSpent,
-      avgMargin: totalBudget > 0 ? (totalProfit / totalBudget) * 100 : 0,
-      billable,
+      readyToBill,
+      readyCount,
     };
   }, [projects]);
 
-  const activeStats = calcStats(project);
+  const filteredProjects = useMemo(() => {
+    if (statusFilter === 'All') return projects;
+    return projects.filter((p) => p.status === statusFilter);
+  }, [projects, statusFilter]);
 
-  const toggleMilestone = (mId: string) => {
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === project.id
-          ? { ...p, milestones: p.milestones.map((m) => (m.id === mId ? { ...m, done: !m.done } : m)) }
-          : p
-      )
+  const updateProjectStatus = (projectId: string, nextStatus: ProjectRecord['status']) => {
+    onUpdateProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, status: nextStatus } : p))
     );
   };
 
-  const cycleTaskStatus = (tId: string) => {
-    setProjects((prev) =>
+  const updateMilestoneStatus = (
+    project: ProjectRecord,
+    milestone: ProjectMilestone,
+    nextStatus: MilestoneStatus
+  ) => {
+    const willBeDone = nextStatus === 'Completed';
+    onUpdateProjects((prev) =>
       prev.map((p) =>
         p.id === project.id
           ? {
               ...p,
-              tasks: p.tasks.map((t) =>
-                t.id === tId
-                  ? { ...t, status: t.status === 'Todo' ? 'In Progress' : t.status === 'In Progress' ? 'Done' : 'Todo' }
-                  : t
+              milestones: p.milestones.map((m) =>
+                m.id === milestone.id ? { ...m, status: nextStatus, done: willBeDone } : m
+              ),
+            }
+          : p
+      )
+    );
+    if (willBeDone && !milestone.done && !milestone.invoiceRef) {
+      setBillingTarget({
+        projectId: project.id,
+        projectName: project.name,
+        client: project.client,
+        milestone: { ...milestone, status: 'Completed', done: true },
+      });
+    }
+  };
+
+  const updateMilestoneOwner = (projectId: string, milestoneId: string, owner: string) => {
+    onUpdateProjects((prev) =>
+      prev.map((p) =>
+        p.id === projectId
+          ? {
+              ...p,
+              milestones: p.milestones.map((m) =>
+                m.id === milestoneId ? { ...m, owner } : m
               ),
             }
           : p
@@ -86,408 +161,588 @@ export const ProjectsView: React.FC = () => {
     );
   };
 
-  const handleAddTask = (e: React.FormEvent) => {
+  const handleSaveMilestoneInvoice = (inv: BillingInvoice) => {
+    onSaveInvoice(inv);
+    if (billingTarget) {
+      onUpdateProjects((prev) =>
+        prev.map((p) =>
+          p.id === billingTarget.projectId
+            ? {
+                ...p,
+                billedAmount: p.billedAmount + (inv.items[0]?.rate || 0),
+                milestones: p.milestones.map((m) =>
+                  m.id === billingTarget.milestone.id
+                    ? { ...m, invoiceRef: inv.number, done: true, status: 'Completed' }
+                    : m
+                ),
+              }
+            : p
+        )
+      );
+      showNotice(`Logged ${inv.number} for "${billingTarget.milestone.title}".`);
+    }
+    setBillingTarget(null);
+  };
+
+  const handleCreateProject = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTaskTitle.trim()) return;
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === project.id
-          ? {
-              ...p,
-              tasks: [
-                ...p.tasks,
-                {
-                  id: `tk-${Date.now()}`,
-                  title: newTaskTitle.trim(),
-                  assignee: p.lead,
-                  status: 'Todo',
-                  billable: newTaskBillable,
-                  hours: 4,
-                },
-              ],
-            }
-          : p
-      )
-    );
-    setNewTaskTitle('');
+    if (!pName.trim() || !pClient.trim()) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const created: ProjectRecord = {
+      id: `prj-${Date.now()}`,
+      name: pName.trim(),
+      client: pClient.trim(),
+      lead: pLead,
+      status: 'On Track',
+      startDate: today,
+      endDate: pEnd,
+      budget: Math.max(0, Number(pBudget) || 0),
+      billedAmount: 0,
+      milestones: [],
+      tasks: [],
+      resources: [],
+      expenses: [],
+      approvals: [],
+    };
+    onUpdateProjects((prev) => [created, ...prev]);
+    setPName('');
+    setPBudget('');
+    setNewProjectOpen(false);
+    showNotice(`Created project "${created.name}".`);
   };
 
-  const handleAddExpense = (e: React.FormEvent) => {
+  const handleAddMilestone = (e: React.FormEvent, projectId: string) => {
     e.preventDefault();
-    const amt = Math.max(0, Number(newExpAmt) || 0);
-    if (!newExpLabel.trim() || amt <= 0) return;
-    setProjects((prev) =>
+    if (!mTitle.trim()) return;
+    const ms: ProjectMilestone = {
+      id: `ms-${Date.now()}`,
+      title: mTitle.trim(),
+      dueDate: mDue,
+      done: false,
+      owner: mOwner,
+      status: 'Not Started',
+      amount: Math.max(0, Number(mAmount) || 0),
+    };
+    onUpdateProjects((prev) =>
       prev.map((p) =>
-        p.id === project.id
-          ? {
-              ...p,
-              expenses: [
-                { id: `pe-${Date.now()}`, date: new Date().toISOString().slice(0, 10), label: newExpLabel.trim(), amount: amt },
-                ...p.expenses,
-              ],
-            }
-          : p
+        p.id === projectId ? { ...p, milestones: [...p.milestones, ms] } : p
       )
     );
-    setNewExpLabel('');
-    setNewExpAmt('');
-  };
-
-  const logTimerHour = () => {
-    const logged = Math.max(1, Math.round(timerSeconds / 3600));
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === project.id
-          ? {
-              ...p,
-              resources: p.resources.map((r, i) =>
-                i === 0 ? { ...r, billableHours: r.billableHours + logged } : r
-              ),
-            }
-          : p
-      )
-    );
-    setTimerRunning(false);
-    setTimerSeconds(0);
-  };
-
-  const setApprovalStatus = (apId: string, status: ClientApproval['status']) => {
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === project.id
-          ? { ...p, approvals: p.approvals.map((a) => (a.id === apId ? { ...a, status } : a)) }
-          : p
-      )
-    );
-  };
-
-  const formatTimer = (sec: number) => {
-    const h = String(Math.floor(sec / 3600)).padStart(2, '0');
-    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-    const s = String(sec % 60).padStart(2, '0');
-    return `${h}:${m}:${s}`;
+    setMTitle('');
+    setMAmount('');
+    setAddingMilestoneFor(null);
+    showNotice(`Added milestone "${ms.title}".`);
   };
 
   return (
     <div className="flex flex-col gap-5">
+      {notice && (
+        <div
+          role="status"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#0F766E] text-white text-[13px] font-medium shadow-md"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+
       {/* KPI Strip */}
-      <section className="glass-surface rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+      <section className="glass-panel rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
         <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
-          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">Active projects</span>
+          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
+            Active client builds
+          </span>
           <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tabular-nums text-[#111e22] dark:text-white mt-2">
-            {projects.length}
+            {summary.activeCount}
           </span>
         </div>
         <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
-          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">Total budget</span>
-          <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tabular-nums text-[#111e22] dark:text-white mt-2">
-            {formatCurrency(portfolio.totalBudget, 0)}
+          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
+            Milestones completed
           </span>
-        </div>
-        <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
-          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">Billable hours logged</span>
-          <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tabular-nums text-[#0F766E] dark:text-[#7ccfd5] mt-2">
-            {portfolio.billable}h
-          </span>
-        </div>
-        <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
-          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">Avg project margin</span>
           <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tabular-nums text-[#0F766E] dark:text-[#45D1C2] mt-2">
-            {portfolio.avgMargin.toFixed(1)}%
+            {summary.doneMilestones} / {summary.totalMilestones}
+          </span>
+        </div>
+        <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
+          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
+            Ready to invoice
+          </span>
+          <div className="flex items-baseline gap-2 mt-2">
+            <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tabular-nums text-[#B45309] dark:text-[#F6B95E]">
+              {formatCurrency(summary.readyToBill, 0)}
+            </span>
+            <span className="text-[12px] text-[#5e7379] dark:text-[#9cb2b7] tabular-nums">
+              {summary.readyCount} unbilled
+            </span>
+          </div>
+        </div>
+        <div className="p-5 lg:px-6 flex flex-col justify-between min-h-[108px]">
+          <span className="text-[13px] font-medium text-[#52686e] dark:text-[#a8bcc0]">
+            Total project budget
+          </span>
+          <span className="text-[clamp(1.35rem,1.8vw,1.9rem)] font-semibold tabular-nums text-[#111e22] dark:text-white mt-2">
+            {formatCurrency(summary.totalBudget, 0)}
           </span>
         </div>
       </section>
 
-      {/* Project Selector Pills + Live Timer */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          {projects.map((p) => {
-            const active = p.id === project.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setSelectedId(p.id)}
-                className={`px-4 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#0F766E] text-white shadow-sm'
-                    : 'glass-pill-nav text-[#31474d] dark:text-[#b9ccd0]'
-                }`}
-              >
-                {p.name}
-              </button>
-            );
-          })}
-        </div>
-        <div className="inline-flex items-center gap-2.5 glass-pill-nav px-3.5 py-1.5 rounded-full self-start">
-          <Clock className="w-4 h-4 text-[#0F766E] dark:text-[#7ccfd5]" />
-          <span className="font-mono text-[13px] font-semibold tabular-nums text-[#111e22] dark:text-white">
-            {formatTimer(timerSeconds)}
-          </span>
-          <button
-            type="button"
-            onClick={() => setTimerRunning((r) => !r)}
-            className="w-7 h-7 rounded-full bg-[#0F766E] text-white flex items-center justify-center cursor-pointer"
-            aria-label={timerRunning ? 'Pause timer' : 'Start timer'}
-          >
-            {timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
-          </button>
-          {timerSeconds > 0 && (
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06] overflow-x-auto">
+          {(['All', 'On Track', 'At Risk', 'Completed'] as const).map((st) => (
             <button
+              key={st}
               type="button"
-              onClick={logTimerHour}
-              className="text-[11.5px] font-semibold text-[#0F766E] dark:text-[#7ccfd5] hover:underline cursor-pointer"
+              onClick={() => setStatusFilter(st)}
+              className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                statusFilter === st
+                  ? 'bg-[#0F766E] text-white shadow-sm'
+                  : 'text-[#42585e] dark:text-[#b4c6ca] hover:text-[#111e22] dark:hover:text-white'
+              }`}
             >
-              Log time
+              {st}
             </button>
-          )}
+          ))}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setNewProjectOpen(true)}
+          className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer whitespace-nowrap"
+        >
+          <Plus className="w-4 h-4" />
+          New Project
+        </button>
       </div>
 
-      {/* Selected Project Detail */}
-      <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col gap-5">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="text-[20px] font-semibold text-[#111e22] dark:text-white">
-                {project.name}
-              </h2>
-              <span className={`px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${PROJECT_STATUS_STYLES[project.status]}`}>
-                {project.status}
-              </span>
-            </div>
-            <p className="text-[13px] text-[#5e7379] dark:text-[#9cb2b7] mt-0.5">
-              {project.client} · Lead: {project.lead} · Timeline: {project.startDate} → {project.endDate}
+      {/* Project List */}
+      <div className="flex flex-col gap-5">
+        {filteredProjects.length === 0 && (
+          <div className="glass-panel rounded-[24px] p-10 text-center">
+            <p className="text-[14px] font-semibold text-[#111e22] dark:text-white">
+              No projects match "{statusFilter}"
             </p>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('All')}
+              className="mt-2.5 h-8 px-4 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[12.5px] font-medium cursor-pointer"
+            >
+              Show all projects
+            </button>
           </div>
-          <div className="flex items-center gap-5 text-right">
-            <div>
-              <div className="text-[11.5px] text-[#6d8288]">Budget vs Spent</div>
-              <div className="text-[15px] font-semibold tabular-nums text-[#111e22] dark:text-white">
-                {formatCurrency(activeStats.totalCost, 0)} / {formatCurrency(project.budget, 0)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11.5px] text-[#6d8288]">Profitability</div>
-              <div className="text-[15px] font-semibold tabular-nums text-[#0F766E] dark:text-[#7ccfd5]">
-                {activeStats.margin.toFixed(1)}% ({formatCurrency(activeStats.profit, 0)})
-              </div>
-            </div>
-          </div>
-        </div>
+        )}
+        {filteredProjects.map((project) => {
+          const doneCount = project.milestones.filter((m) => m.done).length;
+          const totalCount = project.milestones.length;
+          const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-          {/* Milestones */}
-          <div className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3">
-            <div className="flex items-baseline justify-between">
-              <h3 className="text-[15.5px] font-semibold text-[#111e22] dark:text-white">
-                Project milestones
-              </h3>
-              <span className="text-[12px] font-semibold text-[#0F766E] tabular-nums">
-                {activeStats.doneMilestones} / {project.milestones.length} complete
-              </span>
-            </div>
-            <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-              {project.milestones.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => toggleMilestone(m.id)}
-                  className="w-full py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <span
-                      className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                        m.done
-                          ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                          : 'border-black/20 dark:border-white/25'
-                      }`}
-                    >
-                      {m.done && <Check className="w-3.5 h-3.5" />}
-                    </span>
-                    <span
-                      className={`text-[13px] font-medium ${
-                        m.done ? 'line-through text-[#6d8288]' : 'text-[#111e22] dark:text-white'
-                      }`}
-                    >
-                      {m.title}
-                    </span>
-                  </span>
-                  <span className="text-[11.5px] tabular-nums text-[#6d8288]">{m.dueDate}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Resource Allocation & Billable Split */}
-          <div className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3">
-            <div className="flex items-baseline justify-between">
-              <h3 className="text-[15.5px] font-semibold text-[#111e22] dark:text-white">
-                Resource allocation & hours
-              </h3>
-              <span className="text-[12px] text-[#5e7379] dark:text-[#9cb2b7] tabular-nums">
-                <strong className="text-[#0F766E] dark:text-[#7ccfd5]">{activeStats.billableHrs}h</strong> billable ·{' '}
-                {activeStats.nonBillableHrs}h non-billable
-              </span>
-            </div>
-            <div className="flex flex-col gap-3">
-              {project.resources.map((r) => (
-                <div key={r.name} className="flex flex-col gap-1">
-                  <div className="flex justify-between text-[12.5px]">
-                    <span className="font-semibold text-[#111e22] dark:text-white">
-                      {r.name} <span className="font-normal text-[#6d8288]">· {r.role}</span>
-                    </span>
-                    <span className="tabular-nums text-[#52686e] dark:text-[#b4c6ca]">
-                      {r.allocationPct}% alloc · {r.billableHours}h / {r.nonBillableHours}h
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-black/[0.05] dark:bg-white/10 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#0F766E]"
-                      style={{ width: `${r.allocationPct}%` }}
+          return (
+            <section
+              key={project.id}
+              className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col gap-4"
+            >
+              {/* Header */}
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111e22] dark:text-white">
+                      {project.name}
+                    </h2>
+                    <ThemedSelect<ProjectRecord['status']>
+                      value={project.status}
+                      onChange={(next) => updateProjectStatus(project.id, next)}
+                      ariaLabel={`Status for ${project.name}`}
+                      variant="pill"
+                      menuMinWidth={148}
+                      triggerClassName={PROJECT_STATUS_STYLES[project.status]}
+                      options={[
+                        { value: 'On Track', label: 'On Track', dotColor: '#0F766E' },
+                        { value: 'At Risk', label: 'At Risk', dotColor: '#D97706' },
+                        { value: 'Completed', label: 'Completed', dotColor: '#2A9D8F' },
+                      ]}
                     />
                   </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#5e7379] dark:text-[#9cb2b7] mt-1">
+                    <span className="font-medium text-[#1c3036] dark:text-[#d5e3e6]">
+                      {project.client}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>Lead: {project.lead}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">Target {project.endDate}</span>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          {/* Task Assignments */}
-          <div className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3">
-            <h3 className="text-[15.5px] font-semibold text-[#111e22] dark:text-white">
-              Task assignments
-            </h3>
-            <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-              {project.tasks.map((t) => (
-                <div key={t.id} className="py-2.5 flex items-center justify-between gap-2 text-[13px]">
-                  <div className="min-w-0">
-                    <div className="font-medium text-[#111e22] dark:text-white truncate">{t.title}</div>
-                    <div className="text-[11.5px] text-[#6d8288]">
-                      {t.assignee} · {t.hours}h · {t.billable ? 'Billable' : 'Non-billable'}
+                <div className="flex items-center gap-5 shrink-0 tabular-nums">
+                  <div className="text-right">
+                    <div className="text-[11.5px] text-[#5e7379] dark:text-[#9cb2b7]">
+                      Billed / Budget
+                    </div>
+                    <div className="text-[14.5px] font-semibold text-[#111e22] dark:text-white">
+                      {formatCurrency(project.billedAmount, 0)}{' '}
+                      <span className="text-[#6d8288] font-normal">
+                        / {formatCurrency(project.budget, 0)}
+                      </span>
                     </div>
                   </div>
+                  <div className="text-right min-w-[64px]">
+                    <div className="text-[11.5px] text-[#5e7379] dark:text-[#9cb2b7]">
+                      Progress
+                    </div>
+                    <div className="text-[14.5px] font-semibold text-[#0F766E] dark:text-[#45D1C2]">
+                      {pct}%
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="h-2 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#0F766E] dark:bg-[#2A9D8F] transition-[width] duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+
+              {/* Milestones Table */}
+              <div className="overflow-x-auto reditus-scroll">
+                <table className="w-full text-left border-collapse min-w-[740px]">
+                  <thead>
+                    <tr className="border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-medium text-[#60757b] dark:text-[#9ab0b5]">
+                      <th className="pb-2.5 pr-3 w-10">Done</th>
+                      <th className="pb-2.5 pr-3">Milestone / Deliverable</th>
+                      <th className="pb-2.5 pr-3 w-[170px]">Owner</th>
+                      <th className="pb-2.5 pr-3 w-[130px]">Due Date</th>
+                      <th className="pb-2.5 pr-3 text-right w-[120px]">Fee</th>
+                      <th className="pb-2.5 pr-3 w-[145px]">Status</th>
+                      <th className="pb-2.5 text-right w-[132px]">Billing</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[13px]">
+                    {project.milestones.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={7}
+                          className="py-5 text-center text-[12.5px] text-[#6d8288]"
+                        >
+                          No milestones added yet. Click "+ Add milestone" to break down deliverables and billing fees.
+                        </td>
+                      </tr>
+                    ) : (
+                      project.milestones.map((ms) => {
+                        const status: MilestoneStatus =
+                          ms.status || (ms.done ? 'Completed' : 'In Progress');
+                        return (
+                          <tr
+                            key={ms.id}
+                            className="hover:bg-white/35 dark:hover:bg-white/[0.03]"
+                          >
+                            <td className="py-3 pr-3">
+                              <button
+                                type="button"
+                                aria-label={
+                                  ms.done
+                                    ? `Mark ${ms.title} incomplete`
+                                    : `Mark ${ms.title} complete`
+                                }
+                                onClick={() =>
+                                  updateMilestoneStatus(
+                                    project,
+                                    ms,
+                                    ms.done ? 'In Progress' : 'Completed'
+                                  )
+                                }
+                                className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                                  ms.done
+                                    ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                                    : 'bg-white/75 dark:bg-white/[0.08] border-black/15 dark:border-white/20 hover:border-[#0F766E]'
+                                }`}
+                              >
+                                {ms.done && <Check className="w-3.5 h-3.5" />}
+                              </button>
+                            </td>
+                            <td className="py-3 pr-3">
+                              <span
+                                className={`font-medium ${
+                                  ms.done
+                                    ? 'text-[#5e7379] dark:text-[#9cb2b7]'
+                                    : 'text-[#111e22] dark:text-white'
+                                }`}
+                              >
+                                {ms.title}
+                              </span>
+                            </td>
+                            <td className="py-3 pr-3">
+                              <ThemedSelect
+                                value={ms.owner || project.lead}
+                                onChange={(owner) =>
+                                  updateMilestoneOwner(project.id, ms.id, owner)
+                                }
+                                ariaLabel={`Owner for ${ms.title}`}
+                                triggerClassName="h-8 text-[12px] rounded-lg"
+                                options={FOUNDERS.map((f) => ({ value: f, label: f }))}
+                              />
+                            </td>
+                            <td className="py-3 pr-3 tabular-nums text-[12.5px] text-[#52686e] dark:text-[#b4c6ca]">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Calendar className="w-3.5 h-3.5 text-[#6d8288]" />
+                                {ms.dueDate}
+                              </span>
+                            </td>
+                            <td className="py-3 pr-3 text-right tabular-nums font-semibold text-[#111e22] dark:text-white">
+                              {ms.amount ? formatCurrency(ms.amount, 0) : '—'}
+                            </td>
+                            <td className="py-3 pr-3">
+                              <ThemedSelect<MilestoneStatus>
+                                value={status}
+                                onChange={(next) =>
+                                  updateMilestoneStatus(project, ms, next)
+                                }
+                                ariaLabel={`Status for ${ms.title}`}
+                                variant="pill"
+                                menuMinWidth={152}
+                                triggerClassName={
+                                  status === 'Completed'
+                                    ? 'bg-[#E6F4F2] text-[#0F766E] dark:bg-[#0F3130] dark:text-[#45D1C2]'
+                                    : status === 'In Progress'
+                                      ? 'bg-[#FEF3DF] text-[#B45309] dark:bg-[#2E200C] dark:text-[#F6B95E]'
+                                      : 'bg-black/[0.06] text-[#42585e] dark:bg-white/[0.1] dark:text-[#b4c6ca]'
+                                }
+                                options={[
+                                  { value: 'Not Started', label: 'Not Started', dotColor: MILESTONE_DOT['Not Started'] },
+                                  { value: 'In Progress', label: 'In Progress', dotColor: MILESTONE_DOT['In Progress'] },
+                                  { value: 'Completed', label: 'Completed', dotColor: MILESTONE_DOT.Completed },
+                                ]}
+                              />
+                            </td>
+                            <td className="py-3 text-right">
+                              {ms.invoiceRef ? (
+                                <span className="inline-flex items-center gap-1 text-[12px] font-semibold tabular-nums text-[#0F766E] dark:text-[#45D1C2]">
+                                  <ReceiptText className="w-3.5 h-3.5" />
+                                  {ms.invoiceRef}
+                                </span>
+                              ) : ms.done ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setBillingTarget({
+                                      projectId: project.id,
+                                      projectName: project.name,
+                                      client: project.client,
+                                      milestone: ms,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[11.5px] font-medium whitespace-nowrap cursor-pointer"
+                                >
+                                  <FilePlus2 className="w-3.5 h-3.5" />
+                                  Log Invoice
+                                </button>
+                              ) : (
+                                <span className="text-[11.5px] text-[#7c9298]">
+                                  Unbilled
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Add milestone inline */}
+              {addingMilestoneFor === project.id ? (
+                <form
+                  onSubmit={(e) => handleAddMilestone(e, project.id)}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={mTitle}
+                    onChange={(e) => setMTitle(e.target.value)}
+                    placeholder="Deliverable title"
+                    className="h-9 px-3 rounded-xl bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white lg:col-span-2"
+                  />
+                  <ThemedSelect
+                    value={mOwner}
+                    onChange={setMOwner}
+                    ariaLabel="Milestone owner"
+                    options={FOUNDERS.map((f) => ({ value: f, label: f }))}
+                  />
+                  <input
+                    type="date"
+                    value={mDue}
+                    onChange={(e) => setMDue(e.target.value)}
+                    className="h-9 px-2.5 rounded-xl bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[12.5px] text-[#111e22] dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={mAmount}
+                    onChange={(e) => setMAmount(e.target.value)}
+                    placeholder="Fee (₹)"
+                    className="h-9 px-3 rounded-xl bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] tabular-nums text-[#111e22] dark:text-white"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="submit"
+                      className="flex-1 h-9 px-3 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[12.5px] font-medium cursor-pointer"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAddingMilestoneFor(null)}
+                      aria-label="Cancel add milestone"
+                      className="w-9 h-9 rounded-xl bg-black/[0.05] dark:bg-white/10 flex items-center justify-center text-[#52686e] dark:text-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="pt-1">
                   <button
                     type="button"
-                    onClick={() => cycleTaskStatus(t.id)}
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer ${
-                      t.status === 'Done'
-                        ? 'bg-[#E6F4F2] text-[#0F766E] dark:bg-[#0F3130] dark:text-[#45D1C2]'
-                        : t.status === 'In Progress'
-                          ? 'bg-[#EBF4F4] text-[#247f86] dark:bg-[#162C30] dark:text-[#7ccfd5]'
-                          : 'bg-[#eceeef] text-[#272c30] dark:bg-[#1e2022] dark:text-[#eef0f2]'
-                    }`}
+                    onClick={() => {
+                      setAddingMilestoneFor(project.id);
+                      setMOwner(project.lead);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F766E] dark:text-[#45D1C2] hover:underline cursor-pointer"
                   >
-                    {t.status}
+                    <Plus className="w-3.5 h-3.5" />
+                    Add milestone
                   </button>
                 </div>
-              ))}
-            </div>
-            <form onSubmit={handleAddTask} className="flex gap-2 pt-2">
-              <input
-                type="text"
-                value={newTaskTitle}
-                onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder="Add task..."
-                className="flex-1 h-9 px-3 rounded-lg bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[12.5px] text-[#111e22] dark:text-white"
-              />
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      {/* New Project Modal */}
+      {newProjectOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 dark:bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setNewProjectOpen(false)}
+        >
+          <form
+            onSubmit={handleCreateProject}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-[24px] bg-white/95 dark:bg-[#142228]/95 backdrop-blur-xl border border-white dark:border-white/10 shadow-2xl p-6 flex flex-col gap-3.5"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[18px] font-semibold text-[#111e22] dark:text-white">
+                New client project
+              </h3>
               <button
                 type="button"
-                onClick={() => setNewTaskBillable((b) => !b)}
-                className="h-9 px-2.5 rounded-lg bg-black/[0.05] dark:bg-white/10 text-[11.5px] font-semibold text-[#111e22] dark:text-white cursor-pointer"
+                aria-label="Close modal"
+                onClick={() => setNewProjectOpen(false)}
+                className="cursor-pointer text-[#5b7177]"
               >
-                {newTaskBillable ? 'Billable' : 'Internal'}
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
+                Project Name
+              </label>
+              <input
+                type="text"
+                required
+                autoFocus
+                value={pName}
+                onChange={(e) => setPName(e.target.value)}
+                placeholder="e.g. Voice Concierge Automation"
+                className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
+                Client
+              </label>
+              <ThemedCombobox
+                required
+                value={pClient}
+                onChange={setPClient}
+                suggestions={clientNames}
+                placeholder="Select or enter client"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
+                  Project Lead
+                </label>
+                <ThemedSelect
+                  value={pLead}
+                  onChange={setPLead}
+                  ariaLabel="Project lead"
+                  options={FOUNDERS.map((f) => ({ value: f, label: f }))}
+                />
+              </div>
+              <div>
+                <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
+                  Budget (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={pBudget}
+                  onChange={(e) => setPBudget(e.target.value)}
+                  placeholder="400000"
+                  className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] tabular-nums text-[#111e22] dark:text-white"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11.5px] font-medium text-[#52686e] dark:text-[#a8bcc0] mb-1">
+                Target Completion Date
+              </label>
+              <input
+                type="date"
+                value={pEnd}
+                onChange={(e) => setPEnd(e.target.value)}
+                className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1b2b32] border border-black/10 dark:border-white/15 text-[13px] text-[#111e22] dark:text-white"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setNewProjectOpen(false)}
+                className="h-9 px-4 rounded-xl bg-black/[0.05] dark:bg-white/10 text-[13px] font-semibold text-[#1c3036] dark:text-white cursor-pointer"
+              >
+                Cancel
               </button>
               <button
                 type="submit"
-                aria-label="Add task"
-                className="h-9 px-3 rounded-lg bg-[#0F766E] text-white cursor-pointer"
+                className="h-9 px-5 rounded-full bg-[#E8663A] hover:bg-[#D5582E] shadow-[0_6px_18px_-4px_rgba(232,102,58,0.45)] text-white text-[13px] font-medium cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
+                Create Project
               </button>
-            </form>
-          </div>
-
-          {/* Project Expenses & Client Approvals */}
-          <div className="flex flex-col gap-5">
-            <div className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3">
-              <div className="flex items-baseline justify-between">
-                <h3 className="text-[15.5px] font-semibold text-[#111e22] dark:text-white">
-                  Project expenses
-                </h3>
-                <span className="text-[12.5px] font-semibold tabular-nums text-[#B45309] dark:text-[#F6B95E]">
-                  {formatCurrency(activeStats.expenseCost, 0)}
-                </span>
-              </div>
-              <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[12.5px]">
-                {project.expenses.map((ex) => (
-                  <div key={ex.id} className="py-2 flex justify-between gap-2">
-                    <span className="text-[#111e22] dark:text-white">{ex.label}</span>
-                    <span className="tabular-nums font-semibold text-[#111e22] dark:text-white">
-                      {formatCurrency(ex.amount, 0)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <form onSubmit={handleAddExpense} className="flex gap-2">
-                <input
-                  type="text"
-                  value={newExpLabel}
-                  onChange={(e) => setNewExpLabel(e.target.value)}
-                  placeholder="Expense item"
-                  className="flex-1 h-8 px-2.5 rounded-lg bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[12px] text-[#111e22] dark:text-white"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  value={newExpAmt}
-                  onChange={(e) => setNewExpAmt(e.target.value)}
-                  placeholder="₹"
-                  className="w-24 h-8 px-2.5 rounded-lg bg-white/85 dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[12px] tabular-nums text-[#111e22] dark:text-white"
-                />
-                <button
-                  type="submit"
-                  className="h-8 px-3 rounded-lg bg-[#0F766E] text-white text-[12px] font-semibold cursor-pointer"
-                >
-                  Add
-                </button>
-              </form>
             </div>
-
-            <div className="glass-subcard rounded-[20px] p-5 flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#0F766E]" />
-                <h3 className="text-[15.5px] font-semibold text-[#111e22] dark:text-white">
-                  Client approvals
-                </h3>
-              </div>
-              <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-[12.5px]">
-                {project.approvals.map((ap) => (
-                  <div key={ap.id} className="py-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="font-medium text-[#111e22] dark:text-white">{ap.deliverable}</div>
-                      <div className="text-[11px] text-[#6d8288]">Submitted {ap.submittedDate}</div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${APPROVAL_STATUS_STYLES[ap.status]}`}>
-                        {ap.status}
-                      </span>
-                      {ap.status !== 'Approved' && (
-                        <button
-                          type="button"
-                          onClick={() => setApprovalStatus(ap.id, 'Approved')}
-                          className="px-2 py-0.5 rounded-lg bg-[#0F766E] text-white text-[11px] font-semibold cursor-pointer"
-                        >
-                          Approve
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          </form>
         </div>
-      </section>
+      )}
+
+      {/* Milestone Completion → Log Invoice Modal */}
+      {billingTarget && (
+        <InvoiceEditorModal
+          nextNumber={getNextInvoiceNumber(billingInvoices)}
+          clientNames={clientNames}
+          prefill={{
+            client: billingTarget.client,
+            amount: billingTarget.milestone.amount || undefined,
+            description: `${billingTarget.projectName} — ${billingTarget.milestone.title}`,
+          }}
+          onSave={handleSaveMilestoneInvoice}
+          onClose={() => setBillingTarget(null)}
+        />
+      )}
     </div>
   );
 };

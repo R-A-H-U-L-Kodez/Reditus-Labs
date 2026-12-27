@@ -30,7 +30,7 @@ export const SpendingBreakdownCard: React.FC<SpendingBreakdownCardProps> = ({
   };
 
   return (
-    <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
+    <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col justify-between h-full">
       <div className="flex items-center justify-between gap-2 mb-4">
         <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#111e22] dark:text-white truncate">
           {mode === 'revenue' ? 'Revenue mix' : 'Expense mix'}
@@ -73,7 +73,7 @@ export const SpendingBreakdownCard: React.FC<SpendingBreakdownCardProps> = ({
           </span>
         </div>
 
-        <div className="w-full h-full grid grid-cols-4 gap-2.5 xl:gap-3.5 items-end">
+        <div className="w-full h-[210px] grid grid-cols-4 gap-2.5 xl:gap-3.5 items-end">
           {slices.map((slice, idx) => {
             const isSelected = slice.id === activeSlice.id;
             return (

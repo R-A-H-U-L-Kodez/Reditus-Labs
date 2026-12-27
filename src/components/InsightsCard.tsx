@@ -26,6 +26,7 @@ export const InsightsCard: React.FC<InsightsCardProps> = ({ onNavigate }) => {
       {/* Delicate translucent curved arc lines matching screenshot */}
       <svg
         viewBox="0 0 360 280"
+        preserveAspectRatio="xMidYMid slice"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className="pointer-events-none absolute inset-0 w-full h-full opacity-45"

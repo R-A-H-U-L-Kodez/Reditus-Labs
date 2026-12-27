@@ -1,8 +1,14 @@
+export type MilestoneStatus = 'Not Started' | 'In Progress' | 'Completed';
+
 export interface ProjectMilestone {
   id: string;
   title: string;
   dueDate: string;
   done: boolean;
+  owner?: string;
+  status?: MilestoneStatus;
+  amount?: number;
+  invoiceRef?: string;
 }
 
 export interface ProjectTask {
@@ -59,28 +65,28 @@ export const INITIAL_PROJECTS: ProjectRecord[] = [
     id: 'prj-1',
     name: 'AI Support Agent & RAG Pipeline',
     client: 'Aether Retail Group',
-    lead: 'Ananya Rao',
+    lead: 'Ronnie A Jeffrey',
     status: 'On Track',
     startDate: '2026-11-01',
     endDate: '2027-01-25',
     budget: 420000,
     billedAmount: 302080,
     milestones: [
-      { id: 'm1', title: 'Knowledge Base Audit & Chunking Spec', dueDate: '2026-11-12', done: true },
-      { id: 'm2', title: 'Vector DB & Hybrid Retrieval Pipeline', dueDate: '2026-12-05', done: true },
-      { id: 'm3', title: 'Guardrails, Evals & Helpdesk Widget', dueDate: '2026-12-28', done: false },
-      { id: 'm4', title: 'Load Testing & Production Rollout', dueDate: '2027-01-20', done: false },
+      { id: 'm1', title: 'Knowledge Base Audit & Chunking Spec', dueDate: '2026-11-12', done: true, owner: 'Ronnie A Jeffrey', status: 'Completed', amount: 85000, invoiceRef: 'INV-2039' },
+      { id: 'm2', title: 'Vector DB & Hybrid Retrieval Pipeline', dueDate: '2026-12-05', done: true, owner: 'John Jusvin', status: 'Completed', amount: 120000, invoiceRef: 'INV-2043' },
+      { id: 'm3', title: 'Guardrails, Evals & Helpdesk Widget', dueDate: '2026-12-28', done: false, owner: 'Ronnie A Jeffrey', status: 'In Progress', amount: 115000 },
+      { id: 'm4', title: 'Load Testing & Production Rollout', dueDate: '2027-01-20', done: false, owner: 'Ashwath', status: 'Not Started', amount: 100000 },
     ],
     tasks: [
-      { id: 't1', title: 'Tune prompt guardrails & hallucination evals', assignee: 'Arjun Dev', status: 'In Progress', billable: true, hours: 18 },
-      { id: 't2', title: 'Sync Shopify & Zendesk webhook ingestion', assignee: 'Kavya Nair', status: 'Done', billable: true, hours: 14 },
-      { id: 't3', title: 'Sprint retro & latency trace review', assignee: 'Ananya Rao', status: 'Done', billable: false, hours: 6 },
-      { id: 't4', title: 'Ship escalation handoff dashboard UI', assignee: 'Meera Iyer', status: 'Todo', billable: true, hours: 8 },
+      { id: 't1', title: 'Tune prompt guardrails & hallucination evals', assignee: 'Ronnie A Jeffrey', status: 'In Progress', billable: true, hours: 18 },
+      { id: 't2', title: 'Sync Shopify & Zendesk webhook ingestion', assignee: 'John Jusvin', status: 'Done', billable: true, hours: 14 },
+      { id: 't3', title: 'Sprint retro & latency trace review', assignee: 'Rahul Balaskandan', status: 'Done', billable: false, hours: 6 },
+      { id: 't4', title: 'Ship escalation handoff dashboard UI', assignee: 'Ashwath', status: 'Todo', billable: true, hours: 8 },
     ],
     resources: [
-      { name: 'Ananya Rao', role: 'AI Delivery Lead', allocationPct: 45, hourlyRate: 2800, billableHours: 24, nonBillableHours: 8 },
-      { name: 'Arjun Dev', role: 'Full-Stack Eng', allocationPct: 80, hourlyRate: 2200, billableHours: 52, nonBillableHours: 6 },
-      { name: 'Kavya Nair', role: 'ML / Data Engineer', allocationPct: 60, hourlyRate: 2400, billableHours: 36, nonBillableHours: 4 },
+      { name: 'Ronnie A Jeffrey', role: 'CTO', allocationPct: 45, hourlyRate: 2800, billableHours: 24, nonBillableHours: 8 },
+      { name: 'John Jusvin', role: 'COO', allocationPct: 60, hourlyRate: 2400, billableHours: 36, nonBillableHours: 4 },
+      { name: 'Ashwath', role: 'Creative Director', allocationPct: 50, hourlyRate: 2200, billableHours: 32, nonBillableHours: 6 },
     ],
     expenses: [
       { id: 'e1', date: '2026-11-19', label: 'OpenAI & Pinecone staging usage', amount: 18400 },
@@ -95,25 +101,25 @@ export const INITIAL_PROJECTS: ProjectRecord[] = [
     id: 'prj-2',
     name: 'Autonomous Dispatch & Route API',
     client: 'Northstar Logistics',
-    lead: 'Vikram Menon',
+    lead: 'John Jusvin',
     status: 'At Risk',
     startDate: '2026-10-10',
     endDate: '2027-01-10',
     budget: 340000,
     billedAmount: 245000,
     milestones: [
-      { id: 'm5', title: 'FastAPI Fleet Webhook Service', dueDate: '2026-11-01', done: true },
-      { id: 'm6', title: 'Route Delay Forecasting Agent', dueDate: '2026-12-10', done: false },
-      { id: 'm7', title: 'CI/CD Cutover & Ops Handover', dueDate: '2027-01-08', done: false },
+      { id: 'm5', title: 'FastAPI Fleet Webhook Service', dueDate: '2026-11-01', done: true, owner: 'John Jusvin', status: 'Completed', amount: 110000, invoiceRef: 'INV-2041' },
+      { id: 'm6', title: 'Route Delay Forecasting Agent', dueDate: '2026-12-10', done: false, owner: 'Ronnie A Jeffrey', status: 'In Progress', amount: 135000 },
+      { id: 'm7', title: 'CI/CD Cutover & Ops Handover', dueDate: '2027-01-08', done: false, owner: 'John Jusvin', status: 'Not Started', amount: 95000 },
     ],
     tasks: [
-      { id: 't5', title: 'Patch GPS webhook retry queue (Redis)', assignee: 'Rohan S', status: 'In Progress', billable: true, hours: 22 },
-      { id: 't6', title: 'API latency SLA post-mortem', assignee: 'Vikram Menon', status: 'Done', billable: false, hours: 9 },
-      { id: 't7', title: 'Build automated exception Slack bot', assignee: 'Arjun Dev', status: 'Todo', billable: true, hours: 12 },
+      { id: 't5', title: 'Patch GPS webhook retry queue (Redis)', assignee: 'Ronnie A Jeffrey', status: 'In Progress', billable: true, hours: 22 },
+      { id: 't6', title: 'API latency SLA post-mortem', assignee: 'John Jusvin', status: 'Done', billable: false, hours: 9 },
+      { id: 't7', title: 'Design automated exception Slack bot UX', assignee: 'Ashwath', status: 'Todo', billable: true, hours: 12 },
     ],
     resources: [
-      { name: 'Vikram Menon', role: 'Tech Lead', allocationPct: 50, hourlyRate: 2600, billableHours: 28, nonBillableHours: 14 },
-      { name: 'Rohan S', role: 'Backend Engineer', allocationPct: 75, hourlyRate: 2100, billableHours: 48, nonBillableHours: 10 },
+      { name: 'Ronnie A Jeffrey', role: 'CTO', allocationPct: 50, hourlyRate: 2800, billableHours: 28, nonBillableHours: 10 },
+      { name: 'John Jusvin', role: 'COO', allocationPct: 45, hourlyRate: 2400, billableHours: 26, nonBillableHours: 10 },
     ],
     expenses: [
       { id: 'e3', date: '2026-11-28', label: 'Mapbox & Routing API overage', amount: 24800 },
@@ -135,18 +141,18 @@ export const INITIAL_PROJECTS: ProjectRecord[] = [
     budget: 620000,
     billedAmount: 620000,
     milestones: [
-      { id: 'm8', title: 'System Discovery & Integration Map', dueDate: '2026-12-01', done: true },
-      { id: 'm9', title: 'LangGraph + n8n Orchestration Core', dueDate: '2027-01-12', done: true },
-      { id: 'm10', title: 'Human-in-the-Loop Approval Portal', dueDate: '2027-02-10', done: false },
+      { id: 'm8', title: 'System Discovery & Integration Map', dueDate: '2026-12-01', done: true, owner: 'Rahul Balaskandan', status: 'Completed', amount: 180000, invoiceRef: 'INV-2045' },
+      { id: 'm9', title: 'LangGraph + n8n Orchestration Core', dueDate: '2027-01-12', done: true, owner: 'Ronnie A Jeffrey', status: 'Completed', amount: 240000, invoiceRef: 'INV-2048' },
+      { id: 'm10', title: 'Human-in-the-Loop Approval Portal', dueDate: '2027-02-10', done: false, owner: 'Ashwath', status: 'In Progress', amount: 200000 },
     ],
     tasks: [
       { id: 't8', title: 'Implement invoice OCR extraction node', assignee: 'Rahul Balaskandan', status: 'Done', billable: true, hours: 16 },
-      { id: 't9', title: 'Build ERP REST sync & idempotency layer', assignee: 'Kavya Nair', status: 'In Progress', billable: true, hours: 20 },
-      { id: 't10', title: 'Security & prompt-injection review', assignee: 'Arjun Dev', status: 'Done', billable: false, hours: 4 },
+      { id: 't9', title: 'Build ERP REST sync & idempotency layer', assignee: 'Ronnie A Jeffrey', status: 'In Progress', billable: true, hours: 20 },
+      { id: 't10', title: 'Design approval portal & brand system', assignee: 'Ashwath', status: 'Done', billable: true, hours: 14 },
     ],
     resources: [
-      { name: 'Rahul Balaskandan', role: 'Solutions Architect', allocationPct: 35, hourlyRate: 3800, billableHours: 22, nonBillableHours: 4 },
-      { name: 'Kavya Nair', role: 'AI Engineer', allocationPct: 55, hourlyRate: 2400, billableHours: 38, nonBillableHours: 5 },
+      { name: 'Rahul Balaskandan', role: 'CEO', allocationPct: 35, hourlyRate: 3800, billableHours: 28, nonBillableHours: 6 },
+      { name: 'Ashwath', role: 'Creative Director', allocationPct: 45, hourlyRate: 2200, billableHours: 24, nonBillableHours: 4 },
     ],
     expenses: [
       { id: 'e5', date: '2026-12-02', label: 'Anthropic & OCR API credits', amount: 14000 },

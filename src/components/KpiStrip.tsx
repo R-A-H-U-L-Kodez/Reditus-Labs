@@ -1,5 +1,5 @@
 import React from 'react';
-import { Wallet, ArrowDownToLine, Compass, TrendingUp, GripVertical } from 'lucide-react';
+import { Landmark, TrendingUp, Receipt, BadgeIndianRupee, GripVertical } from 'lucide-react';
 import { formatCurrency } from '../data/financeData';
 
 interface KpiStripProps {
@@ -30,46 +30,46 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
       key: 'balance',
       label: 'Total balance',
       value: totalBalance,
-      icon: <Wallet className="w-[18px] h-[18px] text-white" strokeWidth={2} />,
-      badgeClass: 'bg-[#0F766E] shadow-[0_8px_18px_-6px_rgba(15,118,110,0.5)]',
+      icon: <Landmark className="w-[19px] h-[19px] text-white" strokeWidth={1.85} />,
+      badgeClass: 'bg-[#0F766E] ring-1 ring-inset ring-white/20 shadow-[0_8px_18px_-6px_rgba(15,118,110,0.5)]',
     },
     {
       key: 'revenue',
       label: 'Revenue',
       value: revenue,
-      icon: <ArrowDownToLine className="w-[18px] h-[18px] text-white" strokeWidth={2} />,
-      badgeClass: 'bg-[#2A9D8F] shadow-[0_8px_18px_-6px_rgba(42,157,143,0.5)]',
+      icon: <TrendingUp className="w-[19px] h-[19px] text-white" strokeWidth={2} />,
+      badgeClass: 'bg-[#2A9D8F] ring-1 ring-inset ring-white/20 shadow-[0_8px_18px_-6px_rgba(42,157,143,0.5)]',
     },
     {
       key: 'expenses',
       label: 'Expenses',
       value: expenses,
-      icon: <Compass className="w-[18px] h-[18px] text-white" strokeWidth={2} />,
-      badgeClass: 'bg-[#B45309] shadow-[0_8px_18px_-6px_rgba(180,83,9,0.5)]',
+      icon: <Receipt className="w-[19px] h-[19px] text-white" strokeWidth={1.85} />,
+      badgeClass: 'bg-[#B45309] ring-1 ring-inset ring-white/20 shadow-[0_8px_18px_-6px_rgba(180,83,9,0.5)]',
     },
     {
       key: 'profit',
       label: 'Net profit',
       value: netProfit,
-      icon: <TrendingUp className="w-[18px] h-[18px] text-white" strokeWidth={2} />,
-      badgeClass: 'bg-[#D97706] shadow-[0_8px_18px_-6px_rgba(217,119,6,0.5)]',
+      icon: <BadgeIndianRupee className="w-[19px] h-[19px] text-white" strokeWidth={1.85} />,
+      badgeClass: 'bg-[#E8663A] ring-1 ring-inset ring-white/20 shadow-[0_8px_18px_-6px_rgba(232,102,58,0.5)]',
     },
   ];
 
   return (
     <section
       aria-label="Key Business Metrics"
-      className="glass-surface rounded-[24px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.07] overflow-hidden"
+      className="glass-panel rounded-[22px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.07] overflow-hidden"
     >
       {items.map((item) => (
         <button
           key={item.key}
           type="button"
           onClick={() => onCardClick?.(item.key)}
-          className="group relative flex flex-col justify-between p-5 lg:px-6 lg:py-5 xl:px-7 xl:py-6 text-left min-h-[120px] xl:min-h-[136px] transition-colors duration-150 hover:bg-white/35 dark:hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1d6e75] cursor-pointer"
+          className="group relative flex flex-col justify-between p-5 lg:px-6 lg:py-5 xl:px-7 xl:py-6 text-left min-h-[120px] xl:min-h-[136px] transition-colors duration-150 hover:bg-white/35 dark:hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0F766E] cursor-pointer"
         >
           <div className="flex items-start justify-between gap-3 w-full">
-            <span className="text-[14px] xl:text-[15px] font-medium leading-snug text-[#465c62] dark:text-[#b4c6ca]">
+            <span className="text-[13.5px] xl:text-[14.5px] font-medium leading-snug text-[#52525B] dark:text-[#B4C3CB]">
               {item.label}
             </span>
             <span
@@ -80,7 +80,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
           </div>
 
           <div className="flex items-end justify-between gap-2 w-full mt-3">
-            <span className="text-[clamp(1.5rem,1.95vw,2.2rem)] font-semibold tracking-[-0.03em] text-[#111e22] dark:text-white tabular-nums leading-none truncate">
+            <span className="font-mono-num text-[clamp(1.35rem,1.8vw,2rem)] font-medium tracking-[-0.03em] text-[#171B1E] dark:text-[#EEF3F5] leading-none truncate">
               {formatCurrency(item.value, 0)}
             </span>
             <span

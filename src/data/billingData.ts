@@ -24,6 +24,8 @@ export interface BillingInvoice {
   paidAmount: number;
   notes: string;
   items: InvoiceLineItem[];
+  attachmentName?: string;
+  attachmentUrl?: string;
 }
 
 export interface QuotationItem {
@@ -339,5 +341,5 @@ export const STATUS_PILL_STYLES: Record<InvoiceStatus, string> = {
   Paid:
     'bg-[#E6F4F2] text-[#0F766E] dark:bg-[#0F3130] dark:text-[#45D1C2]',
   Overdue:
-    'bg-[#FEF3DF] text-[#B45309] dark:bg-[#2E200C] dark:text-[#F6B95E]',
+    'bg-[#FEF2F0] text-[#B83B28] border border-[#F3CBC1] dark:bg-[rgba(200,62,43,0.22)] dark:text-[#F88373] dark:border-[#C83E2B]/30',
 };

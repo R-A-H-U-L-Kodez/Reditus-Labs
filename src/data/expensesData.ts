@@ -11,8 +11,11 @@ export interface ExpenseRecord {
   amount: number;
   recurring: boolean;
   reimbursement?: boolean;
+  entryType?: 'expense' | 'reimbursement' | 'draw' | 'cloud';
   employee?: string;
+  client?: string;
   receiptName?: string;
+  receiptUrl?: string;
   status: ExpenseApprovalStatus;
   note: string;
 }
@@ -63,14 +66,14 @@ export const INITIAL_EXPENSES: ExpenseRecord[] = [
   {
     id: 'exp-3',
     date: '2026-12-20',
-    vendor: 'Ananya Rao',
+    vendor: 'John Jusvin',
     category: 'Client Travel',
     department: 'Sales & Marketing',
     costType: 'Variable',
     amount: 16800,
     recurring: false,
     reimbursement: true,
-    employee: 'Ananya Rao',
+    employee: 'John Jusvin',
     receiptName: 'Flight-BLR-BOM.jpg',
     status: 'Pending',
     note: 'On-site kickoff workshop with Kestrel Dynamics',
@@ -104,14 +107,14 @@ export const INITIAL_EXPENSES: ExpenseRecord[] = [
   {
     id: 'exp-6',
     date: '2026-12-14',
-    vendor: 'Vikram Menon',
+    vendor: 'Ronnie A Jeffrey',
     category: 'Team Offsite & Meals',
     department: 'Admin & HR',
     costType: 'Variable',
     amount: 11400,
     recurring: false,
     reimbursement: true,
-    employee: 'Vikram Menon',
+    employee: 'Ronnie A Jeffrey',
     receiptName: 'Cafe-Receipt-04.png',
     status: 'Pending',
     note: 'Sprint retrospective dinner',
@@ -132,14 +135,14 @@ export const INITIAL_EXPENSES: ExpenseRecord[] = [
   {
     id: 'exp-8',
     date: '2026-12-10',
-    vendor: 'Arjun Dev',
+    vendor: 'Ashwath',
     category: 'Hardware & Peripherals',
     department: 'Engineering',
     costType: 'Variable',
     amount: 22900,
     recurring: false,
     reimbursement: true,
-    employee: 'Arjun Dev',
+    employee: 'Ashwath',
     receiptName: 'Monitor-TaxInv.pdf',
     status: 'Rejected',
     note: 'Duplicate claim — monitor already issued by ops',
@@ -165,5 +168,5 @@ export const DEPT_BUDGETS: DeptBudget[] = [
 export const EXPENSE_STATUS_STYLES: Record<ExpenseApprovalStatus, string> = {
   Approved: 'bg-[#E6F4F2] text-[#0F766E] dark:bg-[#0F3130] dark:text-[#45D1C2]',
   Pending: 'bg-[#FEF3DF] text-[#B45309] dark:bg-[#2E200C] dark:text-[#F6B95E]',
-  Rejected: 'bg-[#FEF3DF] text-[#B45309] dark:bg-[#2E200C] dark:text-[#F6B95E]',
+  Rejected: 'bg-[#FEF2F0] text-[#B83B28] border border-[#F3CBC1] dark:bg-[rgba(200,62,43,0.22)] dark:text-[#F88373] dark:border-[#C83E2B]/30',
 };

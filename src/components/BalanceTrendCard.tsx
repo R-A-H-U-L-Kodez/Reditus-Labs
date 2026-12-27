@@ -72,9 +72,9 @@ export const BalanceTrendCard: React.FC<BalanceTrendCardProps> = ({
 
   const width = 560;
   const height = 224;
-  const padLeft = 54;
-  const padRight = 14;
-  const padTop = 28;
+  const padLeft = 62;
+  const padRight = 18;
+  const padTop = 32;
   const padBottom = 30;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
@@ -128,7 +128,7 @@ export const BalanceTrendCard: React.FC<BalanceTrendCardProps> = ({
   ];
 
   return (
-    <section className="glass-surface rounded-[24px] p-5 lg:p-6 flex flex-col xl:flex-row gap-5 xl:gap-6 h-full">
+    <section className="glass-panel rounded-[24px] p-5 lg:p-6 flex flex-col xl:flex-row gap-5 xl:gap-6 h-full">
       {/* Left: Cash flow trend SVG spline chart */}
       <div className="flex flex-col min-w-0 xl:w-[62%]">
         <div className="flex items-center justify-between gap-3 mb-3">
@@ -173,7 +173,7 @@ export const BalanceTrendCard: React.FC<BalanceTrendCardProps> = ({
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="xMidYMid meet"
-            className="w-full h-full overflow-visible"
+            className="w-full h-full"
             role="img"
             aria-label={`Cash flow trend chart showing ${period}`}
           >
@@ -244,19 +244,19 @@ export const BalanceTrendCard: React.FC<BalanceTrendCardProps> = ({
                 />
                 <g
                   transform={`translate(${Math.min(
-                    width - 48,
-                    Math.max(padLeft + 34, activePoint.x)
-                  )}, ${Math.max(16, activePoint.y - 54)})`}
+                    width - 42,
+                    Math.max(padLeft + 36, activePoint.x)
+                  )}, ${Math.max(18, Math.min(height - padBottom - 24, activePoint.y - 44))})`}
                 >
                   <rect
-                    x={-36}
+                    x={-38}
                     y={-14}
-                    width={72}
+                    width={76}
                     height={26}
                     rx={13}
-                    fill="#ffffff"
-                    fillOpacity="0.96"
-                    filter="drop-shadow(0 6px 14px rgba(18, 46, 52, 0.14))"
+                    className="fill-white dark:fill-[#17252a] stroke-black/[0.08] dark:stroke-white/[0.16]"
+                    strokeWidth="1"
+                    filter="drop-shadow(0 6px 14px rgba(18, 46, 52, 0.16))"
                   />
                   <text
                     x={0}
@@ -264,13 +264,17 @@ export const BalanceTrendCard: React.FC<BalanceTrendCardProps> = ({
                     textAnchor="middle"
                     fontSize="11.5"
                     fontWeight="600"
-                    fill="#142226"
-                    className="tabular-nums"
+                    className="fill-[#142226] dark:fill-white tabular-nums"
                   >
                     {activePoint.tooltipLabel}
                   </text>
                 </g>
-                <circle cx={activePoint.x} cy={activePoint.y} r={7} fill="#ffffff" />
+                <circle
+                  cx={activePoint.x}
+                  cy={activePoint.y}
+                  r={7}
+                  className="fill-white dark:fill-[#142226]"
+                />
                 <circle cx={activePoint.x} cy={activePoint.y} r={4.5} fill="#1d6e75" />
               </g>
             )}
@@ -323,7 +327,7 @@ export const BalanceTrendCard: React.FC<BalanceTrendCardProps> = ({
           {keyFinancials.map((item) => (
             <div
               key={item.label}
-              className="glass-subcard rounded-[16px] px-4 py-3.5 flex items-center justify-between gap-3 transition-transform duration-150 hover:translate-y-[-1px]"
+              className="glass-inner rounded-[16px] px-4 py-3.5 flex items-center justify-between gap-3 transition-transform duration-150 hover:translate-y-[-1px]"
             >
               <div className="min-w-0">
                 <div className="text-[16.5px] font-semibold tracking-[-0.02em] text-[#111e22] dark:text-white tabular-nums leading-tight truncate">
